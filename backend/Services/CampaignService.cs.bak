@@ -1,0 +1,361 @@
+using Microsoft.EntityFrameworkCore;
+using InfluencerAdvertiserPlatform.Data;
+using InfluencerAdvertiserPlatform.Models;
+using InfluencerAdvertiserPlatform.Models.DTOs;
+using System.Text.Json;
+
+namespace InfluencerAdvertiserPlatform.Services;
+
+public class CampaignService : ICampaignService
+{
+    private readonly ApplicationDbContext _context;
+    private readonly IEscrowService _escrowService;
+    private readonly IAuditService _auditService;
+    private readonly IEmailService _emailService;
+    private readonly IPaginationService _paginationService;
+    private readonly ILogger<CampaignService> _logger;
+
+    public CampaignService(ApplicationDbContext context, IEscrowService escrowService, IAuditService auditService, IEmailService emailService, IPaginationService paginationService, ILogger<CampaignService> logger)
+    {
+        _context = context;
+        _escrowService = escrowService;
+        _auditService = auditService;
+        _emailService = emailService;
+        _paginationService = paginationService;
+        _logger = logger;
+    }
+
+    public async Task<Campaign?> CreateCampaignAsync(Guid companyId, string title, string? targetCity, string? sector, decimal totalBudget, ContentType contentType, DateTime startDate, DateTime endDate, int minFollowers, string? cityFilter, string[]? mandatoryTags, string? captionTemplate)
+    {
+        // Validate input
+        if (totalBudget <= 0)
+        {
+            return null;
+        }
+
+        if (startDate >= endDate)
+        {
+            return null;
+        }
+
+        // Calculate fees
+        var platformCommission = totalBudget * 0.15m;
+        var taxProcessingFee = totalBudget * 0.05m;
+        var influencerPool = totalBudget - platformCommission - taxProcessingFee;
+
+        // Create campaign
+        var campaign = new Campaign
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = companyId,
+            Title = title,
+            Platform = Platform.Instagram,
+            TargetCity = targetCity,
+            Sector = sector,
+            TotalBudget = totalBudget,
+            PlatformCommission = platformCommission,
+            TaxProcessingFee = taxProcessingFee,
+            InfluencerPool = influencerPool,
+            CampaignType = CampaignType.FixedPackage,
+            ContentType = contentType,
+            StartDate = startDate,
+            EndDate = endDate,
+            Status = CampaignStatus.Draft,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        _context.Campaigns.Add(campaign);
+
+        // Create campaign rule
+        var rule = new CampaignRule
+        {
+            Id = Guid.NewGuid(),
+            CampaignId = campaign.Id,
+            MinFollowers = minFollowers,
+            CityFilter = cityFilter,
+            ContentType = contentType,
+            MandatoryTags = JsonSerializer.Serialize(mandatoryTags),
+            CaptionTemplate = captionTemplate,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        _context.CampaignRules.Add(rule);
+
+        // Create escrow account
+        await _escrowService.CreateEscrowAccountAsync(campaign.Id, totalBudget);
+
+        await _context.SaveChangesAsync();
+
+        // Log the campaign creation
+        var company = await _context.CompanyProfiles.FindAsync(companyId);
+        await _auditService.LogActionAsync(company?.UserId, "CAMPAIGN_CREATED", "Campaign", campaign.Id, null, 
+            $"{{\"title\":\"{title}\",\"budget\":{totalBudget}}}");
+
+        // Send campaign created notification email asynchronously
+        if (company != null)
+        {
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var companyUser = await _context.Users.FindAsync(company.UserId);
+                    if (companyUser != null)
+                    {
+                        await _emailService.SendCampaignCreatedNotificationAsync(companyUser.Email, title);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, $"Failed to send campaign created email for campaign {campaign.Id}");
+                }
+            });
+        }
+
+        return campaign;
+    }
+
+    public async Task<Campaign?> GetCampaignAsync(Guid campaignId)
+    {
+        return await _context.Campaigns
+            .Include(c => c.Rule)
+            .Include(c => c.EscrowAccount)
+            .FirstOrDefaultAsync(c => c.Id == campaignId);
+    }
+
+    public async Task<IEnumerable<Campaign>> GetCompanyCampaignsAsync(Guid companyId)
+    {
+        return await _context.Campaigns
+            .Where(c => c.CompanyId == companyId)
+            .Include(c => c.Rule)
+            .Include(c => c.EscrowAccount)
+            .ToListAsync();
+    }
+
+    public async Task<(bool Success, string Message)> UpdateCampaignAsync(Guid campaignId, string title, string? targetCity, string? sector, DateTime startDate, DateTime endDate)
+    {
+        var campaign = await _context.Campaigns.FindAsync(campaignId);
+        if (campaign == null)
+        {
+            return (false, "Campaign not found");
+        }
+
+        if (campaign.Status != CampaignStatus.Draft)
+        {
+            return (false, "Can only update draft campaigns");
+        }
+
+        if (startDate >= endDate)
+        {
+            return (false, "Start date must be before end date");
+        }
+
+        var oldValue = $"{{\"title\":\"{campaign.Title}\",\"targetCity\":\"{campaign.TargetCity}\",\"sector\":\"{campaign.Sector}\"}}";
+
+        campaign.Title = title;
+        campaign.TargetCity = targetCity;
+        campaign.Sector = sector;
+        campaign.StartDate = startDate;
+        campaign.EndDate = endDate;
+        campaign.UpdatedAt = DateTime.UtcNow;
+
+        _context.Campaigns.Update(campaign);
+        await _context.SaveChangesAsync();
+
+        var newValue = $"{{\"title\":\"{title}\",\"targetCity\":\"{targetCity}\",\"sector\":\"{sector}\"}}";
+        var company = await _context.CompanyProfiles.FindAsync(campaign.CompanyId);
+        await _auditService.LogActionAsync(company?.UserId, "CAMPAIGN_UPDATED", "Campaign", campaignId, oldValue, newValue);
+
+        return (true, "Campaign updated successfully");
+    }
+
+    public async Task<(bool Success, string Message)> ActivateCampaignAsync(Guid campaignId)
+    {
+        var campaign = await _context.Campaigns.FindAsync(campaignId);
+        if (campaign == null)
+        {
+            return (false, "Campaign not found");
+        }
+
+        if (campaign.Status != CampaignStatus.Draft)
+        {
+            return (false, "Campaign is not in draft status");
+        }
+
+        campaign.Status = CampaignStatus.Active;
+        campaign.UpdatedAt = DateTime.UtcNow;
+
+        _context.Campaigns.Update(campaign);
+        await _context.SaveChangesAsync();
+
+        var company = await _context.CompanyProfiles.FindAsync(campaign.CompanyId);
+        await _auditService.LogActionAsync(company?.UserId, "CAMPAIGN_ACTIVATED", "Campaign", campaignId);
+
+        return (true, "Campaign activated successfully");
+    }
+
+    public async Task<(bool Success, string Message)> CloseCampaignAsync(Guid campaignId)
+    {
+        var campaign = await _context.Campaigns.FindAsync(campaignId);
+        if (campaign == null)
+        {
+            return (false, "Campaign not found");
+        }
+
+        campaign.Status = CampaignStatus.Closed;
+        campaign.UpdatedAt = DateTime.UtcNow;
+
+        _context.Campaigns.Update(campaign);
+        await _context.SaveChangesAsync();
+
+        var company = await _context.CompanyProfiles.FindAsync(campaign.CompanyId);
+        await _auditService.LogActionAsync(company?.UserId, "CAMPAIGN_CLOSED", "Campaign", campaignId);
+
+        return (true, "Campaign closed successfully");
+    }
+
+    public async Task<IEnumerable<Campaign>> GetActiveCampaignsAsync()
+    {
+        return await _context.Campaigns
+            .Where(c => c.Status == CampaignStatus.Active && c.EndDate > DateTime.UtcNow)
+            .Include(c => c.Rule)
+            .Include(c => c.Company)
+            .OrderByDescending(c => c.CreatedAt)
+            .ToListAsync();
+    }
+
+    public async Task<IEnumerable<Campaign>> SearchCampaignsAsync(string? sector, string? city, int? minBudget, int? maxBudget)
+    {
+        var query = _context.Campaigns
+            .Where(c => c.Status == CampaignStatus.Active && c.EndDate > DateTime.UtcNow)
+            .Include(c => c.Rule)
+            .Include(c => c.Company)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(sector))
+        {
+            query = query.Where(c => c.Sector.ToLower().Contains(sector.ToLower()));
+        }
+
+        if (!string.IsNullOrWhiteSpace(city))
+        {
+            query = query.Where(c => c.TargetCity.ToLower().Contains(city.ToLower()));
+        }
+
+        if (minBudget.HasValue)
+        {
+            query = query.Where(c => c.TotalBudget >= minBudget.Value);
+        }
+
+        if (maxBudget.HasValue)
+        {
+            query = query.Where(c => c.TotalBudget <= maxBudget.Value);
+        }
+
+        return await query.OrderByDescending(c => c.CreatedAt).ToListAsync();
+    }
+
+    public async Task<(bool Success, string Message)> DeleteCampaignAsync(Guid campaignId)
+    {
+        var campaign = await _context.Campaigns.FindAsync(campaignId);
+        if (campaign == null)
+        {
+            return (false, "Campaign not found");
+        }
+
+        if (campaign.Status != CampaignStatus.Draft)
+        {
+            return (false, "Can only delete draft campaigns");
+        }
+
+        // Check if there are any applications
+        var hasApplications = await _context.CampaignApplications
+            .AnyAsync(a => a.CampaignId == campaignId);
+
+        if (hasApplications)
+        {
+            return (false, "Cannot delete campaign with existing applications");
+        }
+
+        // Delete related records
+        var rule = await _context.CampaignRules.FirstOrDefaultAsync(r => r.CampaignId == campaignId);
+        if (rule != null)
+        {
+            _context.CampaignRules.Remove(rule);
+        }
+
+        var escrow = await _context.EscrowAccounts.FirstOrDefaultAsync(e => e.CampaignId == campaignId);
+        if (escrow != null)
+        {
+            _context.EscrowAccounts.Remove(escrow);
+        }
+
+        _context.Campaigns.Remove(campaign);
+        await _context.SaveChangesAsync();
+
+        var company = await _context.CompanyProfiles.FindAsync(campaign.CompanyId);
+        await _auditService.LogActionAsync(company?.UserId, "CAMPAIGN_DELETED", "Campaign", campaignId);
+
+        return (true, "Campaign deleted successfully");
+    }
+
+    public async Task<PaginatedResponse<Campaign>> GetFilteredCampaignsAsync(
+        string? sector, string? city, decimal? minBudget, decimal? maxBudget,
+        string? sortBy, bool ascending, int page, int pageSize)
+    {
+        var query = _context.Campaigns
+            .Include(c => c.Rule)
+            .Include(c => c.EscrowAccount)
+            .Where(c => c.Status == CampaignStatus.Active);
+
+        // Apply filters
+        if (!string.IsNullOrEmpty(sector))
+            query = query.Where(c => c.Sector == sector);
+
+        if (!string.IsNullOrEmpty(city))
+            query = query.Where(c => c.TargetCity == city);
+
+        if (minBudget.HasValue)
+            query = query.Where(c => c.TotalBudget >= minBudget);
+
+        if (maxBudget.HasValue)
+            query = query.Where(c => c.TotalBudget <= maxBudget);
+
+        // Apply sorting
+        query = sortBy?.ToLower() switch
+        {
+            "budget" => ascending ? query.OrderBy(c => c.TotalBudget) : query.OrderByDescending(c => c.TotalBudget),
+            "date" => ascending ? query.OrderBy(c => c.CreatedAt) : query.OrderByDescending(c => c.CreatedAt),
+            "applications" => ascending ? query.OrderBy(c => c.Applications.Count) : query.OrderByDescending(c => c.Applications.Count),
+            _ => query.OrderByDescending(c => c.CreatedAt)
+        };
+
+        return await _paginationService.CreatePaginatedResponseAsync(query, page, pageSize);
+    }
+
+    public async Task<PaginatedResponse<Campaign>> GetCompanyCampaignsPagedAsync(
+        Guid companyId, string? status, string? sortBy, bool ascending, int page, int pageSize)
+    {
+        var query = _context.Campaigns
+            .Include(c => c.Rule)
+            .Include(c => c.EscrowAccount)
+            .Where(c => c.CompanyId == companyId);
+
+        // Apply status filter
+        if (!string.IsNullOrEmpty(status))
+        {
+            if (Enum.TryParse<CampaignStatus>(status, true, out var campaignStatus))
+                query = query.Where(c => c.Status == campaignStatus);
+        }
+
+        // Apply sorting
+        query = sortBy?.ToLower() switch
+        {
+            "budget" => ascending ? query.OrderBy(c => c.TotalBudget) : query.OrderByDescending(c => c.TotalBudget),
+            "date" => ascending ? query.OrderBy(c => c.CreatedAt) : query.OrderByDescending(c => c.CreatedAt),
+            "applications" => ascending ? query.OrderBy(c => c.Applications.Count) : query.OrderByDescending(c => c.Applications.Count),
+            _ => query.OrderByDescending(c => c.CreatedAt)
+        };
+
+        return await _paginationService.CreatePaginatedResponseAsync(query, page, pageSize);
+    }
+}

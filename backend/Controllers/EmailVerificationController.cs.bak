@@ -1,0 +1,123 @@
+using Microsoft.AspNetCore.Mvc;
+using InfluencerAdvertiserPlatform.Services;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace InfluencerAdvertiserPlatform.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public class EmailVerificationController : ControllerBase
+{
+    private readonly IEmailService _emailService;
+    private readonly ILogger<EmailVerificationController> _logger;
+
+    public EmailVerificationController(IEmailService emailService, ILogger<EmailVerificationController> logger)
+    {
+        _emailService = emailService;
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Send email verification code
+    /// </summary>
+    [HttpPost("send")]
+    public async Task<IActionResult> SendVerificationEmail([FromBody] SendVerificationRequest request)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(request?.Email))
+                return BadRequest(new { success = false, message = "Email is required" });
+
+            // Generate verification code
+            var verificationCode = GenerateVerificationCode();
+            
+            // TODO: Store verification code in database with expiration (15 minutes)
+            
+            // Send welcome email with verification code
+            var (success, message) = await _emailService.SendWelcomeEmailAsync(request.Email, verificationCode);
+            
+            if (!success)
+                return StatusCode(500, new { success = false, message });
+            
+            return Ok(new { success = true, message = "Verification email sent" });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error sending verification email");
+            return StatusCode(500, new { success = false, message = "Error sending verification email" });
+        }
+    }
+
+    /// <summary>
+    /// Verify email with code
+    /// </summary>
+    [HttpPost("verify")]
+    public async Task<IActionResult> VerifyEmail([FromBody] VerifyEmailRequest request)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(request?.Email) || string.IsNullOrWhiteSpace(request?.Code))
+                return BadRequest(new { success = false, message = "Email and verification code are required" });
+
+            // TODO: Verify code from database
+            // TODO: Check code expiration
+            // TODO: Mark email as verified in database
+            
+            return Ok(new { success = true, message = "Email verified successfully" });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error verifying email");
+            return StatusCode(500, new { success = false, message = "Error verifying email" });
+        }
+    }
+
+    /// <summary>
+    /// Resend verification code
+    /// </summary>
+    [HttpPost("resend")]
+    public async Task<IActionResult> ResendVerificationCode([FromBody] SendVerificationRequest request)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(request?.Email))
+                return BadRequest(new { success = false, message = "Email is required" });
+
+            // Generate new verification code
+            var verificationCode = GenerateVerificationCode();
+            
+            // TODO: Update verification code in database
+            
+            // Send welcome email with new verification code
+            var (success, message) = await _emailService.SendWelcomeEmailAsync(request.Email, verificationCode);
+            
+            if (!success)
+                return StatusCode(500, new { success = false, message });
+            
+            return Ok(new { success = true, message = "Verification code resent" });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error resending verification code");
+            return StatusCode(500, new { success = false, message = "Error resending verification code" });
+        }
+    }
+
+    private string GenerateVerificationCode()
+    {
+        var random = new Random();
+        return random.Next(100000, 999999).ToString();
+    }
+}
+
+public class SendVerificationRequest
+{
+    public string? Email { get; set; }
+}
+
+public class VerifyEmailRequest
+{
+    public string? Email { get; set; }
+    public string? Code { get; set; }
+}

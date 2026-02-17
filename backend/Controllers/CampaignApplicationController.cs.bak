@@ -1,0 +1,260 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+using InfluencerAdvertiserPlatform.Services;
+
+namespace InfluencerAdvertiserPlatform.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize]
+public class CampaignApplicationController : ControllerBase
+{
+    private readonly ICampaignApplicationService _applicationService;
+    private readonly IInfluencerProfileService _influencerProfileService;
+    private readonly ICompanyProfileService _companyProfileService;
+    private readonly ILogger<CampaignApplicationController> _logger;
+
+    public CampaignApplicationController(
+        ICampaignApplicationService applicationService,
+        IInfluencerProfileService influencerProfileService,
+        ICompanyProfileService companyProfileService,
+        ILogger<CampaignApplicationController> logger)
+    {
+        _applicationService = applicationService;
+        _influencerProfileService = influencerProfileService;
+        _companyProfileService = companyProfileService;
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Apply to a campaign as an influencer
+    /// </summary>
+    /// <param name="campaignId">Campaign ID</param>
+    /// <param name="request">Application request with offered price</param>
+    /// <returns>Created application</returns>
+    [HttpPost("campaigns/{campaignId}/apply")]
+    [Authorize(Roles = "Influencer")]
+    public async Task<IActionResult> ApplyToCampaign(Guid campaignId, [FromBody] ApplyToCampaignRequest request)
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        if (request?.OfferedPrice <= 0)
+        {
+            return BadRequest(new { message = "Offered price must be greater than 0" });
+        }
+
+        var influencerProfile = await _influencerProfileService.GetProfileAsync(userId);
+        if (influencerProfile == null)
+        {
+            return BadRequest(new { message = "Influencer profile not found" });
+        }
+
+        var application = await _applicationService.CreateApplicationAsync(campaignId, influencerProfile.Id, request.OfferedPrice);
+
+        if (application == null)
+        {
+            return BadRequest(new { message = "Failed to create application. You may not meet campaign requirements or have already applied." });
+        }
+
+        return CreatedAtAction(nameof(GetApplication), new { id = application.Id }, new
+        {
+            id = application.Id,
+            campaignId = application.CampaignId,
+            influencerId = application.InfluencerId,
+            offeredPrice = application.OfferedPrice,
+            status = application.Status.ToString(),
+            appliedAt = application.AppliedAt
+        });
+    }
+
+    /// <summary>
+    /// Get a specific application
+    /// </summary>
+    /// <param name="id">Application ID</param>
+    /// <returns>Application details</returns>
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetApplication(Guid id)
+    {
+        var application = await _applicationService.GetApplicationAsync(id);
+        if (application == null)
+        {
+            return NotFound(new { message = "Application not found" });
+        }
+
+        return Ok(new
+        {
+            id = application.Id,
+            campaignId = application.CampaignId,
+            influencerId = application.InfluencerId,
+            influencerName = application.Influencer?.Username,
+            influencerScore = application.Influencer?.Score,
+            offeredPrice = application.OfferedPrice,
+            status = application.Status.ToString(),
+            appliedAt = application.AppliedAt,
+            updatedAt = application.UpdatedAt
+        });
+    }
+
+    /// <summary>
+    /// Get all applications for a campaign
+    /// </summary>
+    /// <param name="campaignId">Campaign ID</param>
+    /// <returns>List of applications</returns>
+    [HttpGet("campaigns/{campaignId}/applications")]
+    [Authorize(Roles = "Company")]
+    public async Task<IActionResult> GetCampaignApplications(Guid campaignId)
+    {
+        var applications = await _applicationService.GetCampaignApplicationsAsync(campaignId);
+
+        return Ok(new
+        {
+            applications = applications.Select(a => new
+            {
+                id = a.Id,
+                campaignId = a.CampaignId,
+                influencerId = a.InfluencerId,
+                influencerName = a.Influencer?.Username,
+                influencerScore = a.Influencer?.Score,
+                influencerFollowers = a.Influencer?.FollowerCount,
+                influencerEngagement = a.Influencer?.EngagementRate,
+                offeredPrice = a.OfferedPrice,
+                status = a.Status.ToString(),
+                appliedAt = a.AppliedAt,
+                updatedAt = a.UpdatedAt
+            }).ToList()
+        });
+    }
+
+    /// <summary>
+    /// Get all applications for the current influencer
+    /// </summary>
+    /// <returns>List of applications</returns>
+    [HttpGet("my-applications")]
+    [Authorize(Roles = "Influencer")]
+    public async Task<IActionResult> GetMyApplications()
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        var influencerProfile = await _influencerProfileService.GetProfileAsync(userId);
+        if (influencerProfile == null)
+        {
+            return BadRequest(new { message = "Influencer profile not found" });
+        }
+
+        var applications = await _applicationService.GetInfluencerApplicationsAsync(influencerProfile.Id);
+
+        return Ok(new
+        {
+            applications = applications.Select(a => new
+            {
+                id = a.Id,
+                campaignId = a.CampaignId,
+                campaignTitle = a.Campaign?.Title,
+                offeredPrice = a.OfferedPrice,
+                status = a.Status.ToString(),
+                appliedAt = a.AppliedAt,
+                updatedAt = a.UpdatedAt
+            }).ToList()
+        });
+    }
+
+    /// <summary>
+    /// Approve an application
+    /// </summary>
+    /// <param name="id">Application ID</param>
+    /// <returns>Success status</returns>
+    [HttpPut("{id}/approve")]
+    [Authorize(Roles = "Company")]
+    public async Task<IActionResult> ApproveApplication(Guid id)
+    {
+        var (success, message) = await _applicationService.ApproveApplicationAsync(id);
+
+        if (!success)
+        {
+            return BadRequest(new { message });
+        }
+
+        return Ok(new { message });
+    }
+
+    /// <summary>
+    /// Reject an application
+    /// </summary>
+    /// <param name="id">Application ID</param>
+    /// <returns>Success status</returns>
+    [HttpPut("{id}/reject")]
+    [Authorize(Roles = "Company")]
+    public async Task<IActionResult> RejectApplication(Guid id)
+    {
+        var (success, message) = await _applicationService.RejectApplicationAsync(id);
+
+        if (!success)
+        {
+            return BadRequest(new { message });
+        }
+
+        return Ok(new { message });
+    }
+
+    /// <summary>
+    /// Get matching influencers for a campaign
+    /// </summary>
+    /// <param name="campaignId">Campaign ID</param>
+    /// <returns>List of matching influencers</returns>
+    [HttpGet("campaigns/{campaignId}/matching-influencers")]
+    [Authorize(Roles = "Company")]
+    public async Task<IActionResult> GetMatchingInfluencers(Guid campaignId)
+    {
+        var influencers = await _applicationService.GetMatchingInfluencersAsync(campaignId);
+
+        return Ok(new
+        {
+            influencers = influencers.Select(i => new
+            {
+                id = i.Id,
+                username = i.Username,
+                followerCount = i.FollowerCount,
+                avgViews = i.AvgViews,
+                engagementRate = i.EngagementRate,
+                city = i.City,
+                niche = i.Niche,
+                score = i.Score
+            }).ToList()
+        });
+    }
+
+    /// <summary>
+    /// Extract user ID from JWT claims
+    /// </summary>
+    private Guid GetUserId()
+    {
+        if (User == null)
+        {
+            return Guid.Empty;
+        }
+
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (Guid.TryParse(userIdClaim, out var userId))
+        {
+            return userId;
+        }
+        return Guid.Empty;
+    }
+}
+
+/// <summary>
+/// Request model for applying to a campaign
+/// </summary>
+public class ApplyToCampaignRequest
+{
+    public decimal OfferedPrice { get; set; }
+}

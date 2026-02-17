@@ -1,0 +1,592 @@
+<div class="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-gray-50">
+  <!-- Top Navigation Bar -->
+  <nav class="bg-white border-b border-gray-200 sticky top-0 z-50 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between items-center h-16">
+        <!-- Left: Logo & Title -->
+        <div class="flex items-center space-x-4">
+          <div class="flex items-center">
+            <div class="w-10 h-10 bg-gradient-to-br from-blue-600 to-blue-700 rounded-lg flex items-center justify-center">
+              <span class="text-white font-bold text-xl">IH</span>
+            </div>
+            <div class="ml-3">
+              <h1 class="text-xl font-bold text-gray-900">Yönetici Paneli</h1>
+              <p class="text-xs text-gray-500">Sistem Yönetimi</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Center: Search Bar -->
+        <div class="hidden md:flex flex-1 max-w-md mx-8">
+          <div class="relative w-full">
+            <input
+              type="text"
+              placeholder="Kullanıcıları, kampanyaları ara..."
+              class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
+            />
+            <svg class="absolute left-3 top-2.5 h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Right: Actions & Profile -->
+        <div class="flex items-center space-x-4">
+          <!-- Notifications -->
+          <button class="relative p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition">
+            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path>
+            </svg>
+            <span class="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+          </button>
+
+          <!-- Settings -->
+          <button class="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition">
+            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+            </svg>
+          </button>
+
+          <!-- Profile Dropdown -->
+          <div class="flex items-center space-x-3 pl-4 border-l border-gray-200">
+            <div class="text-right hidden sm:block">
+              <p class="text-sm font-medium text-gray-900">Yönetici Kullanıcı</p>
+              <p class="text-xs text-gray-500">admin&#64;platform.com</p>
+            </div>
+            <button class="flex items-center space-x-2 p-1 rounded-lg hover:bg-gray-100 transition">
+              <div class="w-9 h-9 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
+                <span class="text-white font-semibold text-sm">YÖ</span>
+              </div>
+              <svg class="h-4 w-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Logout -->
+          <button (click)="onLogout()" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition font-medium text-sm">
+            Çıkış Yap
+          </button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- Breadcrumb -->
+    <nav class="flex mb-6" aria-label="Breadcrumb">
+      <ol class="inline-flex items-center space-x-1 md:space-x-3">
+        <li class="inline-flex items-center">
+          <a href="#" class="inline-flex items-center text-sm font-medium text-gray-700 hover:text-blue-600">
+            <svg class="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 20 20">
+              <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"></path>
+            </svg>
+            Pano
+          </a>
+        </li>
+        <li>
+          <div class="flex items-center">
+            <svg class="w-6 h-6 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
+              <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path>
+            </svg>
+            <span class="ml-1 text-sm font-medium text-gray-500 md:ml-2">Yönetici</span>
+          </div>
+        </li>
+      </ol>
+    </nav>
+
+    <!-- Stats Cards with Enhanced Design -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <!-- Total Users Card -->
+      <div class="bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow border border-gray-100 overflow-hidden">
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center justify-center w-12 h-12 bg-blue-100 rounded-lg">
+              <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path>
+              </svg>
+            </div>
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+              +12%
+            </span>
+          </div>
+          <p class="text-sm font-medium text-gray-600 mb-1">Toplam Kullanıcılar</p>
+          <p class="text-3xl font-bold text-gray-900">{{ stats.totalUsers }}</p>
+          <p class="text-xs text-gray-500 mt-2">↑ Bu hafta 2 yeni</p>
+        </div>
+      </div>
+
+      <!-- Total Campaigns Card -->
+      <div class="bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow border border-gray-100 overflow-hidden">
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center justify-center w-12 h-12 bg-green-100 rounded-lg">
+              <svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+              </svg>
+            </div>
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+              +8%
+            </span>
+          </div>
+          <p class="text-sm font-medium text-gray-600 mb-1">Toplam Kampanyalar</p>
+          <p class="text-3xl font-bold text-gray-900">{{ stats.totalCampaigns }}</p>
+          <p class="text-xs text-gray-500 mt-2">↑ 1 aktif kampanya</p>
+        </div>
+      </div>
+
+      <!-- Applications Card -->
+      <div class="bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow border border-gray-100 overflow-hidden">
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center justify-center w-12 h-12 bg-purple-100 rounded-lg">
+              <svg class="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path>
+              </svg>
+            </div>
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+              Beklemede
+            </span>
+          </div>
+          <p class="text-sm font-medium text-gray-600 mb-1">Başvurular</p>
+          <p class="text-3xl font-bold text-gray-900">{{ stats.totalApplications }}</p>
+          <p class="text-xs text-gray-500 mt-2">2 inceleme beklemede</p>
+        </div>
+      </div>
+
+      <!-- Total Revenue Card -->
+      <div class="bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow border border-gray-100 overflow-hidden">
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center justify-center w-12 h-12 bg-orange-100 rounded-lg">
+              <svg class="w-6 h-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+              </svg>
+            </div>
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+              +23%
+            </span>
+          </div>
+          <p class="text-sm font-medium text-gray-600 mb-1">Toplam Gelir</p>
+          <p class="text-3xl font-bold text-gray-900">{{ formatCurrency(stats.totalRevenue) }}</p>
+          <p class="text-xs text-gray-500 mt-2">↑ Bu ay ₺15.000</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Content Card with Modern Tabs -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100">
+      <!-- Enhanced Tab Navigation -->
+      <div class="border-b border-gray-200">
+        <nav class="flex space-x-8 px-6" aria-label="Tabs">
+          <button
+            (click)="activeTab = 'overview'"
+            [class.border-blue-600]="activeTab === 'overview'"
+            [class.text-blue-600]="activeTab === 'overview'"
+            [class.border-transparent]="activeTab !== 'overview'"
+            [class.text-gray-500]="activeTab !== 'overview'"
+            class="py-4 px-1 border-b-2 font-medium text-sm hover:text-gray-700 hover:border-gray-300 transition-colors flex items-center space-x-2"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+            </svg>
+            <span>Genel Bakış</span>
+          </button>
+          <button
+            (click)="activeTab = 'users'"
+            [class.border-blue-600]="activeTab === 'users'"
+            [class.text-blue-600]="activeTab === 'users'"
+            [class.border-transparent]="activeTab !== 'users'"
+            [class.text-gray-500]="activeTab !== 'users'"
+            class="py-4 px-1 border-b-2 font-medium text-sm hover:text-gray-700 hover:border-gray-300 transition-colors flex items-center space-x-2"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path>
+            </svg>
+            <span>Kullanıcılar</span>
+            <span class="ml-2 py-0.5 px-2 rounded-full text-xs font-medium bg-blue-100 text-blue-800">{{ users.length }}</span>
+          </button>
+          <button
+            (click)="activeTab = 'campaigns'"
+            [class.border-blue-600]="activeTab === 'campaigns'"
+            [class.text-blue-600]="activeTab === 'campaigns'"
+            [class.border-transparent]="activeTab !== 'campaigns'"
+            [class.text-gray-500]="activeTab !== 'campaigns'"
+            class="py-4 px-1 border-b-2 font-medium text-sm hover:text-gray-700 hover:border-gray-300 transition-colors flex items-center space-x-2"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+            </svg>
+            <span>Kampanyalar</span>
+            <span class="ml-2 py-0.5 px-2 rounded-full text-xs font-medium bg-green-100 text-green-800">{{ campaigns.length }}</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Tab Content -->
+      <div class="p-6">
+        <!-- Overview Tab -->
+        <div *ngIf="activeTab === 'overview'" class="space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Quick Stats -->
+            <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-6 border border-blue-200">
+              <div class="flex items-center justify-between mb-4">
+                <h4 class="text-lg font-semibold text-gray-900">Hızlı İstatistikler</h4>
+                <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                </svg>
+              </div>
+              <ul class="space-y-3">
+                <li class="flex justify-between items-center py-2 border-b border-blue-200">
+                  <span class="text-gray-700 font-medium">Aktif Kullanıcılar</span>
+                  <span class="text-xl font-bold text-blue-600">{{ stats.totalUsers }}</span>
+                </li>
+                <li class="flex justify-between items-center py-2 border-b border-blue-200">
+                  <span class="text-gray-700 font-medium">Aktif Kampanyalar</span>
+                  <span class="text-xl font-bold text-blue-600">{{ stats.totalCampaigns }}</span>
+                </li>
+                <li class="flex justify-between items-center py-2">
+                  <span class="text-gray-700 font-medium">Beklemede Başvurular</span>
+                  <span class="text-xl font-bold text-blue-600">{{ stats.totalApplications }}</span>
+                </li>
+              </ul>
+            </div>
+
+            <!-- Recent Activity -->
+            <div class="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl p-6 border border-purple-200">
+              <div class="flex items-center justify-between mb-4">
+                <h4 class="text-lg font-semibold text-gray-900">Son Aktiviteler</h4>
+                <svg class="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+              </div>
+              <ul class="space-y-3">
+                <li class="flex items-start space-x-3">
+                  <div class="flex-shrink-0 w-2 h-2 mt-2 bg-green-500 rounded-full"></div>
+                  <div class="flex-1">
+                    <p class="text-sm text-gray-700">Yeni kullanıcı kaydı</p>
+                    <p class="text-xs text-gray-500">2 saat önce</p>
+                  </div>
+                </li>
+                <li class="flex items-start space-x-3">
+                  <div class="flex-shrink-0 w-2 h-2 mt-2 bg-blue-500 rounded-full"></div>
+                  <div class="flex-1">
+                    <p class="text-sm text-gray-700">Kampanya oluşturuldu</p>
+                    <p class="text-xs text-gray-500">5 saat önce</p>
+                  </div>
+                </li>
+                <li class="flex items-start space-x-3">
+                  <div class="flex-shrink-0 w-2 h-2 mt-2 bg-yellow-500 rounded-full"></div>
+                  <div class="flex-1">
+                    <p class="text-sm text-gray-700">Başvuru gönderildi</p>
+                    <p class="text-xs text-gray-500">1 gün önce</p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Users Tab -->
+        <div *ngIf="activeTab === 'users'">
+          <div class="flex justify-between items-center mb-6">
+            <h3 class="text-xl font-semibold text-gray-900">Kullanıcı Yönetimi</h3>
+            <div class="flex space-x-3">
+              <button class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm font-medium">
+                <svg class="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path>
+                </svg>
+                Filtrele
+              </button>
+              <button (click)="openUserModal()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm font-medium">
+                <svg class="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                </svg>
+                Kullanıcı Ekle
+              </button>
+            </div>
+          </div>
+          <div class="overflow-x-auto rounded-lg border border-gray-200">
+            <table class="w-full">
+              <thead class="bg-gray-50">
+                <tr>
+                  <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Kullanıcı</th>
+                  <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Rol</th>
+                  <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Durum</th>
+                  <th class="px-6 py-4 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">İşlemler</th>
+                </tr>
+              </thead>
+              <tbody class="bg-white divide-y divide-gray-200">
+                <tr *ngFor="let user of users" class="hover:bg-gray-50 transition">
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="flex items-center">
+                      <div class="flex-shrink-0 h-10 w-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
+                        <span class="text-white font-semibold text-sm">{{ user.email.charAt(0).toUpperCase() }}</span>
+                      </div>
+                      <div class="ml-4">
+                        <div class="text-sm font-medium text-gray-900">{{ user.email }}</div>
+                        <div class="text-sm text-gray-500">ID: {{ user.id }}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">
+                      {{ user.role }}
+                    </span>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <span [ngClass]="getStatusColor(user.status)">{{ user.status }}</span>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                    <button class="text-blue-600 hover:text-blue-900 mr-3">Düzenle</button>
+                    <button class="text-red-600 hover:text-red-900">Sil</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Campaigns Tab -->
+        <div *ngIf="activeTab === 'campaigns'">
+          <div class="flex justify-between items-center mb-6">
+            <h3 class="text-xl font-semibold text-gray-900">Kampanya Yönetimi</h3>
+            <div class="flex space-x-3">
+              <button class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm font-medium">
+                <svg class="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path>
+                </svg>
+                Filtrele
+              </button>
+              <button (click)="openCampaignModal()" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition text-sm font-medium">
+                <svg class="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                </svg>
+                Yeni Kampanya
+              </button>
+            </div>
+          </div>
+          <div class="overflow-x-auto rounded-lg border border-gray-200">
+            <table class="w-full">
+              <thead class="bg-gray-50">
+                <tr>
+                  <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Kampanya</th>
+                  <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Şirket</th>
+                  <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Bütçe</th>
+                  <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Durum</th>
+                  <th class="px-6 py-4 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">İşlemler</th>
+                </tr>
+              </thead>
+              <tbody class="bg-white divide-y divide-gray-200">
+                <tr *ngFor="let campaign of campaigns" class="hover:bg-gray-50 transition">
+                  <td class="px-6 py-4">
+                    <div class="text-sm font-medium text-gray-900">{{ campaign.title }}</div>
+                    <div class="text-sm text-gray-500">{{ campaign.createdAt | date: 'short' }}</div>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="text-sm text-gray-900">{{ campaign.companyName }}</div>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="text-sm font-semibold text-gray-900">{{ formatCurrency(campaign.totalBudget) }}</div>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <span [ngClass]="getStatusColor(campaign.status)">{{ campaign.status }}</span>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                    <button (click)="viewCampaignDetails(campaign)" class="text-blue-600 hover:text-blue-900 mr-3">Görüntüle</button>
+                    <button *ngIf="campaign.status === 'Pending'" (click)="approveCampaign(campaign.id)" class="text-green-600 hover:text-green-900 mr-3">Onayla</button>
+                    <button *ngIf="campaign.status === 'Pending'" (click)="rejectCampaign(campaign.id)" class="text-red-600 hover:text-red-900 mr-3">Reddet</button>
+                    <button *ngIf="campaign.status === 'Active'" (click)="pauseCampaign(campaign.id)" class="text-yellow-600 hover:text-yellow-900 mr-3">Pasife Al</button>
+                    <button *ngIf="campaign.status === 'Paused'" (click)="activateCampaign(campaign.id)" class="text-green-600 hover:text-green-900 mr-3">Aktif Et</button>
+                    <button *ngIf="campaign.status === 'Active' || campaign.status === 'Paused'" (click)="cancelCampaign(campaign.id)" class="text-red-600 hover:text-red-900">İptal Et</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Success/Error Messages -->
+  <div *ngIf="successMessage || error" class="fixed top-4 right-4 z-50 max-w-sm">
+    <div *ngIf="successMessage" class="bg-green-50 border border-green-200 rounded-lg p-4 mb-2">
+      <div class="flex">
+        <div class="flex-shrink-0">
+          <svg class="h-5 w-5 text-green-400" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+          </svg>
+        </div>
+        <div class="ml-3">
+          <p class="text-sm font-medium text-green-800">{{ successMessage }}</p>
+        </div>
+        <div class="ml-auto pl-3">
+          <div class="-mx-1.5 -my-1.5">
+            <button (click)="clearMessages()" class="inline-flex bg-green-50 rounded-md p-1.5 text-green-500 hover:bg-green-100">
+              <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="error" class="bg-red-50 border border-red-200 rounded-lg p-4">
+      <div class="flex">
+        <div class="flex-shrink-0">
+          <svg class="h-5 w-5 text-red-400" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"></path>
+          </svg>
+        </div>
+        <div class="ml-3">
+          <p class="text-sm font-medium text-red-800">{{ error }}</p>
+        </div>
+        <div class="ml-auto pl-3">
+          <div class="-mx-1.5 -my-1.5">
+            <button (click)="clearMessages()" class="inline-flex bg-red-50 rounded-md p-1.5 text-red-500 hover:bg-red-100">
+              <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- User Creation Modal -->
+  <div *ngIf="showUserModal" class="fixed inset-0 z-50 overflow-y-auto">
+    <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
+      <div class="fixed inset-0 transition-opacity" aria-hidden="true">
+        <div class="absolute inset-0 bg-gray-500 opacity-75"></div>
+      </div>
+
+      <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+        <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+          <div class="sm:flex sm:items-start">
+            <div class="w-full">
+              <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">Yeni Kullanıcı Oluştur</h3>
+              
+              <form (ngSubmit)="createUser()">
+                <div class="space-y-4">
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700">Email</label>
+                    <input type="email" [(ngModel)]="userForm.email" name="email" required class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                  </div>
+                  
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700">Şifre</label>
+                    <input type="password" [(ngModel)]="userForm.password" name="password" required class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                  </div>
+                  
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700">Rol</label>
+                    <select [(ngModel)]="userForm.role" name="role" class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                      <option value="Influencer">Influencer</option>
+                      <option value="Company">Company</option>
+                    </select>
+                  </div>
+                  
+                  <div *ngIf="userForm.role === 'Influencer'">
+                    <label class="block text-sm font-medium text-gray-700">Kullanıcı Adı</label>
+                    <input type="text" [(ngModel)]="userForm.username" name="username" class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                  </div>
+                  
+                  <div *ngIf="userForm.role === 'Company'">
+                    <label class="block text-sm font-medium text-gray-700">Şirket Adı</label>
+                    <input type="text" [(ngModel)]="userForm.companyName" name="companyName" class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+        <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
+          <button type="button" (click)="createUser()" [disabled]="loading" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm">
+            {{ loading ? 'Oluşturuluyor...' : 'Oluştur' }}
+          </button>
+          <button type="button" (click)="closeUserModal()" class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">
+            İptal
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Campaign Detail Modal -->
+  <div *ngIf="showCampaignDetailModal && selectedCampaign" class="fixed inset-0 z-50 overflow-y-auto">
+    <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
+      <div class="fixed inset-0 transition-opacity" aria-hidden="true">
+        <div class="absolute inset-0 bg-gray-500 opacity-75"></div>
+      </div>
+
+      <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-2xl sm:w-full">
+        <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+          <div class="flex justify-between items-start mb-4">
+            <h3 class="text-lg leading-6 font-medium text-gray-900">Kampanya Detayları</h3>
+            <button (click)="closeCampaignDetailModal()" class="text-gray-400 hover:text-gray-600">
+              <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+              </svg>
+            </button>
+          </div>
+          
+          <div class="grid grid-cols-2 gap-4 mb-6">
+            <div>
+              <p class="text-sm text-gray-600">Kampanya Başlığı</p>
+              <p class="text-lg font-semibold text-gray-900">{{ selectedCampaign.title }}</p>
+            </div>
+            <div>
+              <p class="text-sm text-gray-600">Şirket</p>
+              <p class="text-lg font-semibold text-gray-900">{{ selectedCampaign.companyName }}</p>
+            </div>
+            <div>
+              <p class="text-sm text-gray-600">Bütçe</p>
+              <p class="text-lg font-semibold text-gray-900">{{ formatCurrency(selectedCampaign.totalBudget) }}</p>
+            </div>
+            <div>
+              <p class="text-sm text-gray-600">Durum</p>
+              <span [ngClass]="getStatusColor(selectedCampaign.status)">{{ selectedCampaign.status }}</span>
+            </div>
+            <div>
+              <p class="text-sm text-gray-600">İçerik Türü</p>
+              <p class="text-lg font-semibold text-gray-900">{{ selectedCampaign.contentType }}</p>
+            </div>
+            <div>
+              <p class="text-sm text-gray-600">Hedef Şehir</p>
+              <p class="text-lg font-semibold text-gray-900">{{ selectedCampaign.targetCity }}</p>
+            </div>
+            <div>
+              <p class="text-sm text-gray-600">Başlangıç Tarihi</p>
+              <p class="text-lg font-semibold text-gray-900">{{ selectedCampaign.startDate | date: 'short' }}</p>
+            </div>
+            <div>
+              <p class="text-sm text-gray-600">Bitiş Tarihi</p>
+              <p class="text-lg font-semibold text-gray-900">{{ selectedCampaign.endDate | date: 'short' }}</p>
+            </div>
+          </div>
+          
+          <div class="mb-6">
+            <p class="text-sm text-gray-600">Açıklama</p>
+            <p class="text-gray-900">{{ selectedCampaign.description }}</p>
+          </div>
+        </div>
+        <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
+          <button *ngIf="selectedCampaign.status === 'Pending'" type="button" (click)="approveCampaign(selectedCampaign.id)" [disabled]="loading" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-green-600 text-base font-medium text-white hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 sm:ml-3 sm:w-auto sm:text-sm">
+            {{ loading ? 'İşleniyor...' : 'Onayla' }}
+          </button>
+          <button *ngIf="selectedCampaign.status === 'Pending'" type="button" (click)="rejectCampaign(selectedCampaign.id)" [disabled]="loading" class="mt-3 w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-red-600 text-base font-medium text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">
+            {{ loading ? 'İşleniyor...' : 'Reddet' }}
+          </button>
+          <button type="button" (click)="closeCampaignDetailModal()" class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">
+            Kapat
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

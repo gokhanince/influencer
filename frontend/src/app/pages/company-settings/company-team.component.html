@@ -1,0 +1,200 @@
+<div class="company-team">
+  <div class="page-header">
+    <div class="header-with-back">
+      <button class="btn-back" routerLink="/company/settings">
+        <span class="back-icon">←</span> Geri Dön
+      </button>
+      <div>
+        <h2>👥 Takım</h2>
+        <p>Ekip üyelerinizi ve izinlerini yönetin</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="content-card">
+    <!-- Add Team Member Button -->
+    <div class="section-header">
+      <button class="btn btn-primary" (click)="toggleAddMemberForm()">
+        <span>+</span> Yeni Ekip Üyesi Ekle
+      </button>
+    </div>
+
+    <!-- Add/Edit Team Member Form -->
+    <div class="add-member-form" *ngIf="showAddMemberForm || editingMember">
+      <div class="form-card">
+        <h3>{{ editingMember ? 'Ekip Üyesini Düzenle' : 'Ekip Üyesi Ekle' }}</h3>
+        <form (ngSubmit)="editingMember ? updateTeamMember() : addTeamMember()" class="team-form">
+          <!-- Name -->
+          <div class="form-group">
+            <label for="name">Ad Soyad *</label>
+            <input
+              type="text"
+              id="name"
+              name="name"
+              [(ngModel)]="editingMember?.name || newTeamMember.name"
+              required
+              class="form-control"
+              placeholder="Ad soyad girin"
+            />
+          </div>
+
+          <!-- Email -->
+          <div class="form-group">
+            <label for="email">E-posta *</label>
+            <input
+              type="email"
+              id="email"
+              name="email"
+              [(ngModel)]="editingMember?.email || newTeamMember.email"
+              required
+              class="form-control"
+              placeholder="ornek@company.com"
+            />
+          </div>
+
+          <!-- Role -->
+          <div class="form-group">
+            <label for="role">Rol *</label>
+            <select
+              id="role"
+              name="role"
+              [(ngModel)]="editingMember?.role || newTeamMember.role"
+              required
+              class="form-control"
+            >
+              <option value="">Rol seçin</option>
+              <option value="admin">Admin</option>
+              <option value="manager">Yönetici</option>
+              <option value="member">Üye</option>
+            </select>
+          </div>
+
+          <!-- Permissions -->
+          <div class="form-group">
+            <label>İzinler</label>
+            <div class="permissions-grid">
+              <label class="permission-label">
+                <input
+                  type="checkbox"
+                  name="campaigns"
+                  [(ngModel)]="editingMember?.permissions.campaigns || newTeamMember.permissions.campaigns"
+                  class="checkbox-input"
+                />
+                <span class="checkbox-custom"></span>
+                <span class="permission-text">Kampanya Yönetimi</span>
+              </label>
+              <label class="permission-label">
+                <input
+                  type="checkbox"
+                  name="payments"
+                  [(ngModel)]="editingMember?.permissions.payments || newTeamMember.permissions.payments"
+                  class="checkbox-input"
+                />
+                <span class="checkbox-custom"></span>
+                <span class="permission-text">Ödeme Yönetimi</span>
+              </label>
+              <label class="permission-label">
+                <input
+                  type="checkbox"
+                  name="analytics"
+                  [(ngModel)]="editingMember?.permissions.analytics || newTeamMember.permissions.analytics"
+                  class="checkbox-input"
+                />
+                <span class="checkbox-custom"></span>
+                <span class="permission-text">Analizler</span>
+              </label>
+              <label class="permission-label">
+                <input
+                  type="checkbox"
+                  name="settings"
+                  [(ngModel)]="editingMember?.permissions.settings || newTeamMember.permissions.settings"
+                  class="checkbox-input"
+                />
+                <span class="checkbox-custom"></span>
+                <span class="permission-text">Ayarlar</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Actions -->
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" (click)="editingMember ? cancelEdit() : toggleAddMemberForm()">
+              İptal
+            </button>
+            <button type="submit" class="btn btn-primary" [disabled]="loading">
+              <span *ngIf="loading">{{ editingMember ? 'Güncelleniyor...' : 'Ekleniyor...' }}</span>
+              <span *ngIf="!loading">{{ editingMember ? 'Güncelle' : 'Ekle' }}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Team Members List -->
+    <div class="team-members-list" *ngIf="!loading; else loadingTemplate">
+      <div class="team-member-item" *ngFor="let member of teamMembers">
+        <div class="member-info">
+          <div class="member-avatar">
+            <div class="avatar-circle">
+              {{ member.name.charAt(0).toUpperCase() }}
+            </div>
+          </div>
+          <div class="member-details">
+            <div class="member-name">{{ member.name }}</div>
+            <div class="member-email">{{ member.email }}</div>
+            <div class="member-role">{{ getRoleLabel(member.role) }}</div>
+            <div class="member-status" [class]="member.status">
+              {{ getStatusLabel(member.status) }}
+            </div>
+          </div>
+        </div>
+        <div class="member-permissions">
+          <div class="permission-badge" *ngIf="member.permissions.campaigns">Kampanyalar</div>
+          <div class="permission-badge" *ngIf="member.permissions.payments">Ödemeler</div>
+          <div class="permission-badge" *ngIf="member.permissions.analytics">Analizler</div>
+          <div class="permission-badge" *ngIf="member.permissions.settings">Ayarlar</div>
+        </div>
+        <div class="member-actions">
+          <button class="btn btn-sm btn-outline" (click)="editMember(member)">
+            Düzenle
+          </button>
+          <button 
+            class="btn btn-sm btn-outline" 
+            (click)="toggleMemberStatus(member.id)"
+            [class]="member.status === 'active' ? 'btn-warning' : 'btn-success'"
+          >
+            {{ member.status === 'active' ? 'Pasif Yap' : 'Aktif Yap' }}
+          </button>
+          <button 
+            class="btn btn-sm btn-danger" 
+            (click)="removeTeamMember(member.id)"
+          >
+            Kaldır
+          </button>
+        </div>
+      </div>
+
+      <div class="empty-state" *ngIf="teamMembers.length === 0">
+        <div class="empty-icon">👥</div>
+        <h3>Henüz ekip üyesi eklenmemiş</h3>
+        <p>Ekibinizi yönetmek için yeni üyeler ekleyin</p>
+      </div>
+    </div>
+
+    <!-- Messages -->
+    <div class="alert alert-success" *ngIf="successMessage">
+      {{ successMessage }}
+    </div>
+    <div class="alert alert-error" *ngIf="errorMessage">
+      {{ errorMessage }}
+    </div>
+  </div>
+
+  <!-- Loading Template -->
+  <ng-template #loadingTemplate>
+    <div class="loading-spinner">
+      <div class="spinner"></div>
+      <p>Ekip üyeleri yükleniyor...</p>
+    </div>
+  </ng-template>
+</div>

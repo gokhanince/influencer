@@ -1,0 +1,270 @@
+using Microsoft.AspNetCore.Http;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Processing;
+
+namespace InfluencerAdvertiserPlatform.Services;
+
+public class FileUploadService : IFileUploadService
+{
+    private readonly IWebHostEnvironment _environment;
+    private readonly ILogger<FileUploadService> _logger;
+    private readonly IAuditService _auditService;
+
+    // Allowed file extensions
+    private readonly string[] _allowedImageExtensions = { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
+    private readonly string[] _allowedVideoExtensions = { ".mp4", ".mov", ".avi", ".webm" };
+
+    // File size limits (in bytes)
+    private const long MaxImageSize = 5 * 1024 * 1024; // 5MB
+    private const long MaxVideoSize = 100 * 1024 * 1024; // 100MB
+
+    // Image dimensions for resizing
+    private const int ProfilePictureSize = 400;
+    private const int CampaignImageWidth = 1200;
+    private const int CampaignImageHeight = 630;
+
+    public FileUploadService(
+        IWebHostEnvironment environment,
+        ILogger<FileUploadService> logger,
+        IAuditService auditService)
+    {
+        _environment = environment;
+        _logger = logger;
+        _auditService = auditService;
+    }
+
+    public async Task<(bool Success, string? FilePath, string Message)> UploadProfilePictureAsync(IFormFile file, Guid userId)
+    {
+        try
+        {
+            // Validate file
+            if (!ValidateImageFile(file))
+            {
+                return (false, null, "Invalid image file. Allowed formats: JPG, PNG, GIF, WebP. Max size: 5MB");
+            }
+
+            // Create directory if not exists
+            var uploadPath = Path.Combine(_environment.WebRootPath, "uploads", "profiles");
+            Directory.CreateDirectory(uploadPath);
+
+            // Generate unique filename
+            var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+            var fileName = $"{userId}_{Guid.NewGuid()}{extension}";
+            var filePath = Path.Combine(uploadPath, fileName);
+
+            // Resize and save image
+            using (var image = await Image.LoadAsync(file.OpenReadStream()))
+            {
+                // Resize to square
+                image.Mutate(x => x.Resize(new ResizeOptions
+                {
+                    Size = new Size(ProfilePictureSize, ProfilePictureSize),
+                    Mode = ResizeMode.Crop
+                }));
+
+                await image.SaveAsync(filePath);
+            }
+
+            var relativePath = $"/uploads/profiles/{fileName}";
+
+            // Log the upload
+            await _auditService.LogActionAsync(userId, "PROFILE_PICTURE_UPLOADED", "File", Guid.Empty, null, 
+                $"{{\"fileName\":\"{fileName}\",\"size\":{file.Length}}}");
+
+            _logger.LogInformation($"Profile picture uploaded successfully for user {userId}");
+
+            return (true, relativePath, "Profile picture uploaded successfully");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Error uploading profile picture for user {userId}");
+            return (false, null, "Failed to upload profile picture");
+        }
+    }
+
+    public async Task<(bool Success, string? FilePath, string Message)> UploadCampaignImageAsync(IFormFile file, Guid campaignId)
+    {
+        try
+        {
+            // Validate file
+            if (!ValidateImageFile(file))
+            {
+                return (false, null, "Invalid image file. Allowed formats: JPG, PNG, GIF, WebP. Max size: 5MB");
+            }
+
+            // Create directory if not exists
+            var uploadPath = Path.Combine(_environment.WebRootPath, "uploads", "campaigns");
+            Directory.CreateDirectory(uploadPath);
+
+            // Generate unique filename
+            var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+            var fileName = $"{campaignId}_{Guid.NewGuid()}{extension}";
+            var filePath = Path.Combine(uploadPath, fileName);
+
+            // Resize and save image
+            using (var image = await Image.LoadAsync(file.OpenReadStream()))
+            {
+                // Resize to campaign image dimensions
+                image.Mutate(x => x.Resize(new ResizeOptions
+                {
+                    Size = new Size(CampaignImageWidth, CampaignImageHeight),
+                    Mode = ResizeMode.Crop
+                }));
+
+                await image.SaveAsync(filePath);
+            }
+
+            var relativePath = $"/uploads/campaigns/{fileName}";
+
+            _logger.LogInformation($"Campaign image uploaded successfully for campaign {campaignId}");
+
+            return (true, relativePath, "Campaign image uploaded successfully");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Error uploading campaign image for campaign {campaignId}");
+            return (false, null, "Failed to upload campaign image");
+        }
+    }
+
+    public async Task<(bool Success, string? FilePath, string Message)> UploadContentSubmissionAsync(IFormFile file, Guid submissionId)
+    {
+        try
+        {
+            var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+            var isImage = _allowedImageExtensions.Contains(extension);
+            var isVideo = _allowedVideoExtensions.Contains(extension);
+
+            if (!isImage && !isVideo)
+            {
+                return (false, null, "Invalid file format. Allowed: JPG, PNG, GIF, WebP, MP4, MOV, AVI, WebM");
+            }
+
+            // Validate file size
+            if (isImage && file.Length > MaxImageSize)
+            {
+                return (false, null, $"Image file too large. Max size: {MaxImageSize / 1024 / 1024}MB");
+            }
+
+            if (isVideo && file.Length > MaxVideoSize)
+            {
+                return (false, null, $"Video file too large. Max size: {MaxVideoSize / 1024 / 1024}MB");
+            }
+
+            // Create directory if not exists
+            var uploadPath = Path.Combine(_environment.WebRootPath, "uploads", "content");
+            Directory.CreateDirectory(uploadPath);
+
+            // Generate unique filename
+            var fileName = $"{submissionId}_{Guid.NewGuid()}{extension}";
+            var filePath = Path.Combine(uploadPath, fileName);
+
+            // Save file
+            using (var stream = new FileStream(filePath, FileMode.Create))
+            {
+                await file.CopyToAsync(stream);
+            }
+
+            var relativePath = $"/uploads/content/{fileName}";
+
+            _logger.LogInformation($"Content submission uploaded successfully for submission {submissionId}");
+
+            return (true, relativePath, "Content uploaded successfully");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Error uploading content submission for submission {submissionId}");
+            return (false, null, "Failed to upload content");
+        }
+    }
+
+    public async Task<(bool Success, string Message)> DeleteFileAsync(string filePath)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(filePath))
+            {
+                return (false, "File path is required");
+            }
+
+            // Remove leading slash if present
+            filePath = filePath.TrimStart('/');
+
+            var fullPath = Path.Combine(_environment.WebRootPath, filePath);
+
+            if (File.Exists(fullPath))
+            {
+                File.Delete(fullPath);
+                _logger.LogInformation($"File deleted successfully: {filePath}");
+                return (true, "File deleted successfully");
+            }
+
+            return (false, "File not found");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Error deleting file: {filePath}");
+            return (false, "Failed to delete file");
+        }
+    }
+
+    public bool ValidateImageFile(IFormFile file)
+    {
+        if (file == null || file.Length == 0)
+        {
+            return false;
+        }
+
+        // Check file size
+        if (file.Length > MaxImageSize)
+        {
+            return false;
+        }
+
+        // Check file extension
+        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (!_allowedImageExtensions.Contains(extension))
+        {
+            return false;
+        }
+
+        // Check MIME type
+        var allowedMimeTypes = new[] { "image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp" };
+        if (!allowedMimeTypes.Contains(file.ContentType.ToLowerInvariant()))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    public bool ValidateVideoFile(IFormFile file)
+    {
+        if (file == null || file.Length == 0)
+        {
+            return false;
+        }
+
+        // Check file size
+        if (file.Length > MaxVideoSize)
+        {
+            return false;
+        }
+
+        // Check file extension
+        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (!_allowedVideoExtensions.Contains(extension))
+        {
+            return false;
+        }
+
+        // Check MIME type
+        var allowedMimeTypes = new[] { "video/mp4", "video/quicktime", "video/x-msvideo", "video/webm" };
+        if (!allowedMimeTypes.Contains(file.ContentType.ToLowerInvariant()))
+        {
+            return false;
+        }
+
+        return true;
+    }
+}

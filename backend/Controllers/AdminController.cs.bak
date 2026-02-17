@@ -1,0 +1,411 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using InfluencerAdvertiserPlatform.Services;
+using InfluencerAdvertiserPlatform.Models;
+
+namespace InfluencerAdvertiserPlatform.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize(Roles = "Admin")]
+public class AdminController : ControllerBase
+{
+    private readonly IAdminService _adminService;
+    private readonly IAuditService _auditService;
+    private readonly ILogger<AdminController> _logger;
+
+    public AdminController(IAdminService adminService, IAuditService auditService, ILogger<AdminController> logger)
+    {
+        _adminService = adminService;
+        _auditService = auditService;
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Get all campaigns
+    /// </summary>
+    /// <returns>List of all campaigns</returns>
+    [HttpGet("campaigns")]
+    public async Task<IActionResult> GetAllCampaigns()
+    {
+        var campaigns = await _adminService.GetAllCampaignsAsync();
+
+        return Ok(new
+        {
+            campaigns = campaigns.Select(c => new
+            {
+                id = c.Id,
+                title = c.Title,
+                companyName = c.Company?.CompanyName,
+                totalBudget = c.TotalBudget,
+                status = c.Status.ToString(),
+                startDate = c.StartDate,
+                endDate = c.EndDate,
+                createdAt = c.CreatedAt
+            }).ToList()
+        });
+    }
+
+    /// <summary>
+    /// Get all users
+    /// </summary>
+    /// <returns>List of all users</returns>
+    [HttpGet("users")]
+    public async Task<IActionResult> GetAllUsers([FromQuery] string? query = null)
+    {
+        var users = await _adminService.GetAllUsersAsync();
+
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            var lowerQuery = query.ToLower();
+            users = users.Where(u =>
+                u.Email.ToLower().Contains(lowerQuery) ||
+                u.Id.ToString().ToLower().Contains(lowerQuery) ||
+                (u.InfluencerProfile?.Username?.ToLower().Contains(lowerQuery) ?? false) ||
+                (u.CompanyProfile?.CompanyName?.ToLower().Contains(lowerQuery) ?? false)
+            ).ToList();
+        }
+
+        return Ok(new
+        {
+            users = users.Select(u => new
+            {
+                id = u.Id,
+                email = u.Email,
+                role = u.Role.ToString(),
+                status = u.Status.ToString(),
+                createdAt = u.CreatedAt,
+                fullName = u.InfluencerProfile?.Username ?? u.CompanyProfile?.CompanyName ?? "N/A"
+            }).ToList()
+        });
+    }
+
+    /// <summary>
+    /// Ban a user
+    /// </summary>
+    /// <param name="userId">User ID</param>
+    /// <returns>Success status</returns>
+    [HttpPut("users/{userId}/ban")]
+    public async Task<IActionResult> BanUser(Guid userId)
+    {
+        var (success, message) = await _adminService.BanUserAsync(userId);
+
+        if (!success)
+        {
+            return BadRequest(new { message });
+        }
+
+        return Ok(new { message });
+    }
+
+    /// <summary>
+    /// Unban a user
+    /// </summary>
+    /// <param name="userId">User ID</param>
+    /// <returns>Success status</returns>
+    [HttpPut("users/{userId}/unban")]
+    public async Task<IActionResult> UnbanUser(Guid userId)
+    {
+        var (success, message) = await _adminService.UnbanUserAsync(userId);
+
+        if (!success)
+        {
+            return BadRequest(new { message });
+        }
+
+        return Ok(new { message });
+    }
+
+    /// <summary>
+    /// Manually release a payment
+    /// </summary>
+    /// <param name="paymentId">Payment ID</param>
+    /// <returns>Success status</returns>
+    [HttpPut("payments/{paymentId}/release")]
+    public async Task<IActionResult> ReleasePayment(Guid paymentId)
+    {
+        var (success, message) = await _adminService.ReleasePaymentAsync(paymentId);
+
+        if (!success)
+        {
+            return BadRequest(new { message });
+        }
+
+        return Ok(new { message });
+    }
+
+    /// <summary>
+    /// Get analytics data
+    /// </summary>
+    /// <returns>Analytics data</returns>
+    [HttpGet("analytics")]
+    public async Task<IActionResult> GetAnalytics()
+    {
+        try
+        {
+            var totalUsers = await _context.Users.CountAsync();
+            var totalCampaigns = await _context.Campaigns.CountAsync();
+            var totalApplications = await _context.CampaignApplications.CountAsync();
+            var totalPayments = await _context.Payments.CountAsync();
+            
+            var activeCampaigns = await _context.Campaigns.CountAsync(c => c.Status == CampaignStatus.Active);
+            var completedCampaigns = await _context.Campaigns.CountAsync(c => c.Status == CampaignStatus.Completed);
+            
+            var totalInfluencers = await _context.Users.CountAsync(u => u.Role == UserRole.Influencer);
+            var totalCompanies = await _context.Users.CountAsync(u => u.Role == UserRole.Company);
+            
+            var bannedUsers = await _context.Users.CountAsync(u => u.Status == UserStatus.Banned);
+            
+            var totalBudget = await _context.Campaigns.SumAsync(c => c.TotalBudget);
+            var totalPaid = await _context.Payments.Where(p => p.Status == PaymentStatus.Completed).SumAsync(p => p.Amount);
+            
+            // Get monthly campaign data for chart
+            var monthlyCampaigns = await _context.Campaigns
+                .Where(c => c.CreatedAt >= DateTime.UtcNow.AddMonths(-12))
+                .GroupBy(c => new { c.CreatedAt.Year, c.CreatedAt.Month })
+                .Select(g => new {
+                    month = $"{g.Key.Year}-{g.Key.Month:D2}",
+                    count = g.Count()
+                })
+                .OrderBy(x => x.month)
+                .ToListAsync();
+            
+            // Get monthly user registration data
+            var monthlyUsers = await _context.Users
+                .Where(u => u.CreatedAt >= DateTime.UtcNow.AddMonths(-12))
+                .GroupBy(u => new { u.CreatedAt.Year, u.CreatedAt.Month })
+                .Select(g => new {
+                    month = $"{g.Key.Year}-{g.Key.Month:D2}",
+                    count = g.Count()
+                })
+                .OrderBy(x => x.month)
+                .ToListAsync();
+
+            return Ok(new {
+                overview = new {
+                    totalUsers,
+                    totalCampaigns,
+                    totalApplications,
+                    totalPayments,
+                    activeCampaigns,
+                    completedCampaigns,
+                    totalInfluencers,
+                    totalCompanies,
+                    bannedUsers,
+                    totalBudget,
+                    totalPaid
+                },
+                charts = new {
+                    monthlyCampaigns,
+                    monthlyUsers
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting analytics data");
+            return StatusCode(500, new { message = "Internal server error" });
+        }
+    }
+
+    /// <summary>
+    /// Get complaints data
+    /// </summary>
+    /// <returns>List of complaints</returns>
+    [HttpGet("complaints")]
+    public async Task<IActionResult> GetComplaints([FromQuery] int skip = 0, [FromQuery] int take = 50)
+    {
+        try
+        {
+            if (skip < 0 || take <= 0 || take > 100)
+            {
+                return BadRequest(new { message = "Invalid skip or take parameters" });
+            }
+
+            // For now, return mock complaints data
+            var complaints = new List<object>
+            {
+                new {
+                    id = Guid.NewGuid(),
+                    type = "Campaign Violation",
+                    description = "Influencer posted inappropriate content",
+                    status = "Pending",
+                    reporterId = Guid.NewGuid(),
+                    reportedUserId = Guid.NewGuid(),
+                    campaignId = Guid.NewGuid(),
+                    createdAt = DateTime.UtcNow.AddDays(-2),
+                    updatedAt = DateTime.UtcNow.AddDays(-1)
+                },
+                new {
+                    id = Guid.NewGuid(),
+                    type = "Payment Issue",
+                    description = "Company not releasing payment",
+                    status = "Resolved",
+                    reporterId = Guid.NewGuid(),
+                    reportedUserId = Guid.NewGuid(),
+                    campaignId = Guid.NewGuid(),
+                    createdAt = DateTime.UtcNow.AddDays(-5),
+                    updatedAt = DateTime.UtcNow.AddDays(-3)
+                }
+            };
+
+            return Ok(new {
+                complaints = complaints.Skip(skip).Take(take),
+                total = complaints.Count
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting complaints data");
+            return StatusCode(500, new { message = "Internal server error" });
+        }
+    }
+
+    /// <summary>
+    /// Update complaint status
+    /// </summary>
+    /// <param name="complaintId">Complaint ID</param>
+    /// <param name="request">Update request</param>
+    /// <returns>Success status</returns>
+    [HttpPut("complaints/{complaintId}/status")]
+    public async Task<IActionResult> UpdateComplaintStatus(Guid complaintId, [FromBody] UpdateComplaintStatusRequest request)
+    {
+        try
+        {
+            // For now, return mock success
+            return Ok(new { 
+                success = true, 
+                message = $"Complaint status updated to {request.Status}" 
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error updating complaint status");
+            return StatusCode(500, new { message = "Internal server error" });
+        }
+    }
+
+    /// <summary>
+    /// Get audit logs
+    /// </summary>
+    /// <param name="skip">Number of records to skip</param>
+    /// <param name="take">Number of records to take</param>
+    /// <returns>List of audit logs</returns>
+    [HttpGet("audit-logs")]
+    public async Task<IActionResult> GetAuditLogs([FromQuery] int skip = 0, [FromQuery] int take = 100)
+    {
+        if (skip < 0 || take <= 0 || take > 1000)
+        {
+            return BadRequest(new { message = "Invalid skip or take parameters" });
+        }
+
+        var auditLogs = await _auditService.GetAuditLogsAsync(skip, take);
+
+        return Ok(new
+        {
+            auditLogs = auditLogs.Select(a => new
+            {
+                id = a.Id,
+                userId = a.UserId,
+                action = a.Action,
+                entityType = a.EntityType,
+                entityId = a.EntityId,
+                oldValue = a.OldValue,
+                newValue = a.NewValue,
+                timestamp = a.Timestamp,
+                ipAddress = a.IpAddress
+            }).ToList()
+        });
+    }
+
+    /// <summary>
+    /// Get audit logs for a specific user
+    /// </summary>
+    /// <param name="userId">User ID</param>
+    /// <returns>List of audit logs for the user</returns>
+    [HttpGet("users/{userId}/audit-logs")]
+    public async Task<IActionResult> GetUserAuditLogs(Guid userId)
+    {
+        var auditLogs = await _adminService.GetUserAuditLogsAsync(userId);
+
+        return Ok(new
+        {
+            auditLogs = auditLogs.Select(a => new
+            {
+                id = a.Id,
+                userId = a.UserId,
+                action = a.Action,
+                entityType = a.EntityType,
+                entityId = a.EntityId,
+                oldValue = a.OldValue,
+                newValue = a.NewValue,
+                timestamp = a.Timestamp,
+                ipAddress = a.IpAddress
+            }).ToList()
+        });
+    }
+
+    /// <summary>
+    /// Get analytics summary
+    /// </summary>
+    /// <returns>Analytics data</returns>
+    [HttpGet("analytics/summary")]
+    public async Task<IActionResult> GetAnalyticsSummary()
+    {
+        var users = await _adminService.GetAllUsersAsync();
+        var campaigns = await _adminService.GetAllCampaignsAsync();
+        var auditLogs = await _auditService.GetAuditLogsAsync(0, 10000);
+
+        var now = DateTime.UtcNow;
+        var fiveMinutesAgo = now.AddMinutes(-5);
+        var todayStart = now.Date;
+
+        var activeUsersLast5Min = auditLogs
+            .Where(a => a.Timestamp >= fiveMinutesAgo)
+            .Select(a => a.UserId)
+            .Distinct()
+            .Count();
+
+        var activeUsersToday = auditLogs
+            .Where(a => a.Timestamp >= todayStart)
+            .Select(a => a.UserId)
+            .Distinct()
+            .Count();
+
+        var totalUsers = users.Count();
+        var totalCampaigns = campaigns.Count();
+        var totalComplaints = 0;
+
+        var response = new
+        {
+            activeUsersLast5Min = activeUsersLast5Min,
+            activeUsersToday = activeUsersToday,
+            totalUsers = totalUsers,
+            totalCampaigns = totalCampaigns,
+            totalComplaints = totalComplaints
+        };
+
+        return Ok(response);
+    }
+
+    /// <summary>
+    /// Get all complaints
+    /// </summary>
+    [HttpGet("complaints")]
+    public IActionResult GetComplaints()
+    {
+        // TODO: Fetch from database
+        var complaints = new List<object>();
+        return Ok(new { complaints });
+    }
+
+    /// <summary>
+    /// Resolve a complaint
+    /// </summary>
+    [HttpPatch("complaints/{complaintId}/resolve")]
+    public IActionResult ResolveComplaint(Guid complaintId)
+    {
+        // TODO: Update complaint status to Resolved
+        return Ok(new { message = "Complaint resolved successfully" });
+    }
+}

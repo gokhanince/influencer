@@ -1,0 +1,349 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+using InfluencerAdvertiserPlatform.Services;
+using InfluencerAdvertiserPlatform.Models;
+
+namespace InfluencerAdvertiserPlatform.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize]
+public class CampaignController : ControllerBase
+{
+    private readonly ICampaignService _campaignService;
+    private readonly ICampaignApplicationService _applicationService;
+    private readonly ICompanyProfileService _companyService;
+    private readonly ILogger<CampaignController> _logger;
+
+    public CampaignController(
+        ICampaignService campaignService,
+        ICampaignApplicationService applicationService,
+        ICompanyProfileService companyService,
+        ILogger<CampaignController> logger)
+    {
+        _campaignService = campaignService;
+        _applicationService = applicationService;
+        _companyService = companyService;
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Create a new campaign
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> CreateCampaign([FromBody] CreateCampaignRequest request)
+    {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!Guid.TryParse(userId, out var userGuid))
+        {
+            return Unauthorized();
+        }
+
+        var company = await _companyService.GetProfileAsync(userGuid);
+        if (company == null)
+        {
+            return BadRequest(new { message = "Company profile not found" });
+        }
+
+        if (company.Balance < request.TotalBudget)
+        {
+            return BadRequest(new { message = "Insufficient balance" });
+        }
+
+        var campaign = await _campaignService.CreateCampaignAsync(
+            company.Id,
+            request.Title,
+            request.TargetCity,
+            request.Sector,
+            request.TotalBudget,
+            request.ContentType,
+            request.StartDate,
+            request.EndDate,
+            request.MinFollowers,
+            request.CityFilter,
+            request.MandatoryTags,
+            request.CaptionTemplate
+        );
+
+        if (campaign == null)
+        {
+            return BadRequest(new { message = "Failed to create campaign" });
+        }
+
+        return Ok(new { message = "Campaign created successfully", campaign });
+    }
+
+    /// <summary>
+    /// Get campaign by ID
+    /// </summary>
+    [HttpGet("{campaignId}")]
+    public async Task<IActionResult> GetCampaign(Guid campaignId)
+    {
+        var campaign = await _campaignService.GetCampaignAsync(campaignId);
+        if (campaign == null)
+        {
+            return NotFound(new { message = "Campaign not found" });
+        }
+
+        return Ok(campaign);
+    }
+
+    /// <summary>
+    /// Get all campaigns for the current company
+    /// </summary>
+    [HttpGet("company/campaigns")]
+    public async Task<IActionResult> GetCompanyCampaigns()
+    {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!Guid.TryParse(userId, out var userGuid))
+        {
+            return Unauthorized();
+        }
+
+        var company = await _companyService.GetProfileAsync(userGuid);
+        if (company == null)
+        {
+            return BadRequest(new { message = "Company profile not found" });
+        }
+
+        var campaigns = await _campaignService.GetCompanyCampaignsAsync(company.Id);
+        return Ok(campaigns);
+    }
+
+    /// <summary>
+    /// Get all active campaigns (for influencers to browse)
+    /// </summary>
+    [HttpGet("active")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetActiveCampaigns()
+    {
+        var campaigns = await _campaignService.GetActiveCampaignsAsync();
+        return Ok(campaigns);
+    }
+
+    /// <summary>
+    /// Search campaigns by criteria
+    /// </summary>
+    [HttpGet("search")]
+    public async Task<IActionResult> SearchCampaigns(
+        [FromQuery] string? sector = null,
+        [FromQuery] string? city = null,
+        [FromQuery] int? minBudget = null,
+        [FromQuery] int? maxBudget = null)
+    {
+        var campaigns = await _campaignService.SearchCampaignsAsync(sector, city, minBudget, maxBudget);
+        return Ok(campaigns);
+    }
+
+    /// <summary>
+    /// Delete campaign
+    /// </summary>
+    [HttpDelete("{campaignId}")]
+    public async Task<IActionResult> DeleteCampaign(Guid campaignId)
+    {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!Guid.TryParse(userId, out var userGuid))
+        {
+            return Unauthorized();
+        }
+
+        var company = await _companyService.GetProfileAsync(userGuid);
+        if (company == null)
+        {
+            return BadRequest(new { message = "Company profile not found" });
+        }
+
+        var campaign = await _campaignService.GetCampaignAsync(campaignId);
+        if (campaign == null)
+        {
+            return NotFound(new { message = "Campaign not found" });
+        }
+
+        if (campaign.CompanyId != company.Id)
+        {
+            return Forbid();
+        }
+
+        var (success, message) = await _campaignService.DeleteCampaignAsync(campaignId);
+
+        if (!success)
+        {
+            return BadRequest(new { message });
+        }
+
+        return Ok(new { message });
+    }
+
+    /// <summary>
+    /// Update campaign
+    /// </summary>
+    [HttpPut("{campaignId}")]
+    public async Task<IActionResult> UpdateCampaign(Guid campaignId, [FromBody] UpdateCampaignRequest request)
+    {
+        var (success, message) = await _campaignService.UpdateCampaignAsync(
+            campaignId,
+            request.Title,
+            request.TargetCity,
+            request.Sector,
+            request.StartDate,
+            request.EndDate
+        );
+
+        if (!success)
+        {
+            return BadRequest(new { message });
+        }
+
+        return Ok(new { message });
+    }
+
+    /// <summary>
+    /// Activate campaign
+    /// </summary>
+    [HttpPost("{campaignId}/activate")]
+    public async Task<IActionResult> ActivateCampaign(Guid campaignId)
+    {
+        var (success, message) = await _campaignService.ActivateCampaignAsync(campaignId);
+
+        if (!success)
+        {
+            return BadRequest(new { message });
+        }
+
+        return Ok(new { message });
+    }
+
+    /// <summary>
+    /// Close campaign
+    /// </summary>
+    [HttpPost("{campaignId}/close")]
+    public async Task<IActionResult> CloseCampaign(Guid campaignId)
+    {
+        var (success, message) = await _campaignService.CloseCampaignAsync(campaignId);
+
+        if (!success)
+        {
+            return BadRequest(new { message });
+        }
+
+        return Ok(new { message });
+    }
+
+    /// <summary>
+    /// Get campaign applications
+    /// </summary>
+    [HttpGet("{campaignId}/applications")]
+    public async Task<IActionResult> GetCampaignApplications(Guid campaignId)
+    {
+        var applications = await _applicationService.GetCampaignApplicationsAsync(campaignId);
+        return Ok(applications);
+    }
+
+    /// <summary>
+    /// Get matching influencers for campaign
+    /// </summary>
+    [HttpGet("{campaignId}/matching-influencers")]
+    public async Task<IActionResult> GetMatchingInfluencers(Guid campaignId)
+    {
+        var influencers = await _applicationService.GetMatchingInfluencersAsync(campaignId);
+        return Ok(influencers);
+    }
+
+    /// <summary>
+    /// Get paginated list of campaigns with filtering and sorting
+    /// </summary>
+    [HttpGet("list")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetCampaignsList(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10,
+        [FromQuery] string? sector = null,
+        [FromQuery] string? city = null,
+        [FromQuery] decimal? minBudget = null,
+        [FromQuery] decimal? maxBudget = null,
+        [FromQuery] string? sortBy = "createdAt",
+        [FromQuery] bool ascending = false)
+    {
+        try
+        {
+            var campaigns = await _campaignService.GetFilteredCampaignsAsync(
+                sector, city, minBudget, maxBudget, sortBy, ascending, page, pageSize);
+
+            return Ok(campaigns);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting campaigns list");
+            return StatusCode(500, new { message = "Error retrieving campaigns" });
+        }
+    }
+
+    /// <summary>
+    /// Get paginated list of company campaigns
+    /// </summary>
+    [HttpGet("company/list")]
+    public async Task<IActionResult> GetCompanyCampaignsList(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10,
+        [FromQuery] string? status = null,
+        [FromQuery] string? sortBy = "createdAt",
+        [FromQuery] bool ascending = false)
+    {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!Guid.TryParse(userId, out var userGuid))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var campaigns = await _campaignService.GetCompanyCampaignsPagedAsync(
+                userGuid, status, sortBy, ascending, page, pageSize);
+
+            return Ok(campaigns);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting company campaigns");
+            return StatusCode(500, new { message = "Error retrieving campaigns" });
+        }
+    }
+
+    /// <summary>
+    /// Report a campaign
+    /// </summary>
+    [HttpPost("{campaignId}/complaints")]
+    public async Task<IActionResult> ReportCampaign(Guid campaignId, [FromBody] ReportCampaignRequest request)
+    {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!Guid.TryParse(userId, out var userGuid))
+        {
+            return Unauthorized();
+        }
+
+        var campaign = await _campaignService.GetCampaignAsync(campaignId);
+        if (campaign == null)
+        {
+            return NotFound(new { message = "Campaign not found" });
+        }
+
+        var complaint = new Complaint
+        {
+            Id = Guid.NewGuid(),
+            CampaignId = campaignId,
+            UserId = userGuid,
+            Reason = request.Reason,
+            Status = "Pending",
+            CreatedAt = DateTime.UtcNow
+        };
+
+        // TODO: Save complaint to database
+        return Ok(new { message = "Complaint submitted successfully", complaint });
+    }
+}
+
+public class ReportCampaignRequest
+{
+    public string Reason { get; set; } = string.Empty;
+}

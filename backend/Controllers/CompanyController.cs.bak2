@@ -1,0 +1,877 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+using InfluencerAdvertiserPlatform.Services;
+using InfluencerAdvertiserPlatform.Models;
+using InfluencerAdvertiserPlatform.Data;
+
+namespace InfluencerAdvertiserPlatform.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize(Roles = "Company")]
+public class CompanyController : ControllerBase
+{
+    private readonly ICompanyProfileService _companyProfileService;
+    private readonly ApplicationDbContext _context;
+    private readonly ILogger<CompanyController> _logger;
+
+    public CompanyController(ICompanyProfileService companyProfileService, ApplicationDbContext context, ILogger<CompanyController> logger)
+    {
+        _companyProfileService = companyProfileService;
+        _context = context;
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Get the current company's profile
+    /// </summary>
+    /// <returns>Company profile with all details</returns>
+    [HttpGet("profile")]
+    public async Task<IActionResult> GetProfile()
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        var profile = await _companyProfileService.GetProfileAsync(userId);
+        if (profile == null)
+        {
+            return NotFound(new { message = "Company profile not found" });
+        }
+
+        return Ok(new
+        {
+            id = profile.Id,
+            companyName = profile.CompanyName,
+            sector = profile.Sector,
+            city = profile.City,
+            balance = profile.Balance,
+            createdAt = profile.CreatedAt,
+            updatedAt = profile.UpdatedAt
+        });
+    }
+
+    /// <summary>
+    /// Update the current company's profile
+    /// </summary>
+    /// <param name="request">Update request containing company name, sector, and city</param>
+    /// <returns>Success status and updated profile</returns>
+    [HttpPut("profile")]
+    public async Task<IActionResult> UpdateProfile([FromBody] UpdateCompanyProfileRequest request)
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        // Validate input
+        if (request == null || string.IsNullOrWhiteSpace(request.CompanyName) || 
+            string.IsNullOrWhiteSpace(request.Sector) || 
+            string.IsNullOrWhiteSpace(request.City))
+        {
+            return BadRequest(new { message = "Company name, sector, and city are required" });
+        }
+
+        var (success, message) = await _companyProfileService.UpdateProfileAsync(userId, request.CompanyName, request.Sector, request.City);
+
+        if (!success)
+        {
+            return BadRequest(new { message });
+        }
+
+        var profile = await _companyProfileService.GetProfileAsync(userId);
+        if (profile == null)
+        {
+            return BadRequest(new { message = "Failed to retrieve updated profile" });
+        }
+
+        return Ok(new
+        {
+            message,
+            profile = new
+            {
+                id = profile.Id,
+                companyName = profile.CompanyName,
+                sector = profile.Sector,
+                city = profile.City,
+                balance = profile.Balance,
+                createdAt = profile.CreatedAt,
+                updatedAt = profile.UpdatedAt
+            }
+        });
+    }
+
+    /// <summary>
+    /// Deposit funds to the company's account
+    /// </summary>
+    /// <param name="request">Deposit request containing the amount</param>
+    /// <returns>Success status and updated balance</returns>
+    [HttpPost("deposit")]
+    public async Task<IActionResult> Deposit([FromBody] DepositRequest request)
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        // Validate input
+        if (request == null || request.Amount <= 0)
+        {
+            return BadRequest(new { message = "Deposit amount must be greater than 0" });
+        }
+
+        var (success, message) = await _companyProfileService.DepositAsync(userId, request.Amount);
+
+        if (!success)
+        {
+            return BadRequest(new { message });
+        }
+
+        var balance = await _companyProfileService.GetBalanceAsync(userId);
+        return Ok(new
+        {
+            message,
+            balance,
+            depositAmount = request.Amount
+        });
+    }
+
+    /// <summary>
+    /// Get the current company's account balance
+    /// </summary>
+    /// <returns>Current balance</returns>
+    [HttpGet("balance")]
+    public async Task<IActionResult> GetBalance()
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        var balance = await _companyProfileService.GetBalanceAsync(userId);
+        return Ok(new { balance });
+    }
+
+    /// <summary>
+    /// Create a new campaign
+    /// </summary>
+    /// <param name="request">Campaign creation request</param>
+    /// <returns>Created campaign with all details</returns>
+    [HttpPost("campaigns")]
+    public async Task<IActionResult> CreateCampaign([FromBody] CreateCampaignRequest request)
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        // Basic validation
+        if (string.IsNullOrWhiteSpace(request?.Title) ||
+            request?.TotalBudget <= 0 ||
+            request?.StartDate >= request?.EndDate ||
+            request?.MinFollowers < 0)
+        {
+            return BadRequest(new { message = "Title, budget, dates, and min followers are required with valid values" });
+        }
+
+        // Get company profile to get company ID
+        var companyProfile = await _companyProfileService.GetProfileAsync(userId);
+        if (companyProfile == null)
+        {
+            return BadRequest(new { message = "Company profile not found" });
+        }
+
+        // Set default values for optional fields
+        var targetCity = request.TargetCity ?? "";
+        var sector = request.Sector ?? "";
+        var cityFilter = request.CityFilter ?? "";
+        var mandatoryTags = request.MandatoryTags ?? new string[] { "influencer" };
+        var captionTemplate = request.CaptionTemplate ?? "";
+
+        // Create campaign directly
+        var campaign = new Campaign
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = companyProfile.Id,
+            Title = request.Title,
+            Description = request.Description ?? "",
+            TargetCity = targetCity,
+            Sector = sector,
+            TotalBudget = request.TotalBudget,
+            ContentType = request.ContentType,
+            StartDate = request.StartDate,
+            EndDate = request.EndDate,
+            MinFollowers = request.MinFollowers,
+            CityFilter = cityFilter,
+            MandatoryTags = mandatoryTags,
+            CaptionTemplate = captionTemplate,
+            Status = CampaignStatus.Pending,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        _context.Campaigns.Add(campaign);
+        await _context.SaveChangesAsync();
+
+        if (campaign == null)
+        {
+            return BadRequest(new { message = "Failed to create campaign" });
+        }
+
+        return CreatedAtAction(nameof(GetCampaign), new { id = campaign.Id }, new
+        {
+            id = campaign.Id,
+            title = campaign.Title,
+            platform = campaign.Platform.ToString(),
+            targetCity = campaign.TargetCity,
+            sector = campaign.Sector,
+            totalBudget = campaign.TotalBudget,
+            platformCommission = campaign.PlatformCommission,
+            taxProcessingFee = campaign.TaxProcessingFee,
+            influencerPool = campaign.InfluencerPool,
+            campaignType = campaign.CampaignType.ToString(),
+            contentType = campaign.ContentType.ToString(),
+            startDate = campaign.StartDate,
+            endDate = campaign.EndDate,
+            status = campaign.Status.ToString(),
+            createdAt = campaign.CreatedAt
+        });
+    }
+
+    /// <summary>
+    /// Get a specific campaign by ID
+    /// </summary>
+    /// <param name="id">Campaign ID</param>
+    /// <returns>Campaign details</returns>
+    [HttpGet("campaigns/{id}")]
+    public async Task<IActionResult> GetCampaign(Guid id)
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        var campaign = await _campaignService.GetCampaignAsync(id);
+        if (campaign == null)
+        {
+            return NotFound(new { message = "Campaign not found" });
+        }
+
+        // Verify the campaign belongs to the current company
+        var companyProfile = await _companyProfileService.GetProfileAsync(userId);
+        if (companyProfile == null || campaign.CompanyId != companyProfile.Id)
+        {
+            return Forbid();
+        }
+
+        return Ok(new
+        {
+            id = campaign.Id,
+            title = campaign.Title,
+            platform = campaign.Platform.ToString(),
+            targetCity = campaign.TargetCity,
+            sector = campaign.Sector,
+            totalBudget = campaign.TotalBudget,
+            platformCommission = campaign.PlatformCommission,
+            taxProcessingFee = campaign.TaxProcessingFee,
+            influencerPool = campaign.InfluencerPool,
+            campaignType = campaign.CampaignType.ToString(),
+            contentType = campaign.ContentType.ToString(),
+            startDate = campaign.StartDate,
+            endDate = campaign.EndDate,
+            status = campaign.Status.ToString(),
+            rule = campaign.Rule != null ? new
+            {
+                id = campaign.Rule.Id,
+                minFollowers = campaign.Rule.MinFollowers,
+                cityFilter = campaign.Rule.CityFilter,
+                contentType = campaign.Rule.ContentType.ToString(),
+                mandatoryTags = campaign.Rule.MandatoryTags,
+                captionTemplate = campaign.Rule.CaptionTemplate
+            } : null,
+            escrowAccount = campaign.EscrowAccount != null ? new
+            {
+                id = campaign.EscrowAccount.Id,
+                lockedAmount = campaign.EscrowAccount.LockedAmount,
+                releasedAmount = campaign.EscrowAccount.ReleasedAmount,
+                status = campaign.EscrowAccount.Status.ToString()
+            } : null,
+            createdAt = campaign.CreatedAt,
+            updatedAt = campaign.UpdatedAt
+        });
+    }
+
+    /// <summary>
+    /// Get all campaigns for the current company
+    /// </summary>
+    /// <returns>List of campaigns</returns>
+    [HttpGet("campaigns")]
+    public async Task<IActionResult> GetCampaigns()
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        var companyProfile = await _companyProfileService.GetProfileAsync(userId);
+        if (companyProfile == null)
+        {
+            return BadRequest(new { message = "Company profile not found" });
+        }
+
+        var campaigns = await _campaignService.GetCompanyCampaignsAsync(companyProfile.Id);
+
+        return Ok(new
+        {
+            campaigns = campaigns.Select(c => new
+            {
+                id = c.Id,
+                title = c.Title,
+                platform = c.Platform.ToString(),
+                targetCity = c.TargetCity,
+                sector = c.Sector,
+                totalBudget = c.TotalBudget,
+                platformCommission = c.PlatformCommission,
+                taxProcessingFee = c.TaxProcessingFee,
+                influencerPool = c.InfluencerPool,
+                campaignType = c.CampaignType.ToString(),
+                contentType = c.ContentType.ToString(),
+                startDate = c.StartDate,
+                endDate = c.EndDate,
+                status = c.Status.ToString(),
+                createdAt = c.CreatedAt,
+                updatedAt = c.UpdatedAt
+            }).ToList()
+        });
+    }
+
+    /// <summary>
+    /// Update a campaign
+    /// </summary>
+    /// <param name="id">Campaign ID</param>
+    /// <param name="request">Update request</param>
+    /// <returns>Success status</returns>
+    [HttpPut("campaigns/{id}")]
+    public async Task<IActionResult> UpdateCampaign(Guid id, [FromBody] UpdateCampaignRequest request)
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        // Validate input
+        if (request == null || string.IsNullOrWhiteSpace(request.Title) ||
+            string.IsNullOrWhiteSpace(request.TargetCity) ||
+            string.IsNullOrWhiteSpace(request.Sector) ||
+            request.StartDate >= request.EndDate)
+        {
+            return BadRequest(new { message = "All required fields must be provided with valid values" });
+        }
+
+        var campaign = await _campaignService.GetCampaignAsync(id);
+        if (campaign == null)
+        {
+            return NotFound(new { message = "Campaign not found" });
+        }
+
+        // Verify the campaign belongs to the current company
+        var companyProfile = await _companyProfileService.GetProfileAsync(userId);
+        if (companyProfile == null || campaign.CompanyId != companyProfile.Id)
+        {
+            return Forbid();
+        }
+
+        var (success, message) = await _campaignService.UpdateCampaignAsync(id, request.Title, request.TargetCity, request.Sector, request.StartDate, request.EndDate);
+
+        if (!success)
+        {
+            return BadRequest(new { message });
+        }
+
+        var updatedCampaign = await _campaignService.GetCampaignAsync(id);
+        return Ok(new
+        {
+            message,
+            campaign = new
+            {
+                id = updatedCampaign.Id,
+                title = updatedCampaign.Title,
+                platform = updatedCampaign.Platform.ToString(),
+                targetCity = updatedCampaign.TargetCity,
+                sector = updatedCampaign.Sector,
+                totalBudget = updatedCampaign.TotalBudget,
+                platformCommission = updatedCampaign.PlatformCommission,
+                taxProcessingFee = updatedCampaign.TaxProcessingFee,
+                influencerPool = updatedCampaign.InfluencerPool,
+                campaignType = updatedCampaign.CampaignType.ToString(),
+                contentType = updatedCampaign.ContentType.ToString(),
+                startDate = updatedCampaign.StartDate,
+                endDate = updatedCampaign.EndDate,
+                status = updatedCampaign.Status.ToString(),
+                createdAt = updatedCampaign.CreatedAt,
+                updatedAt = updatedCampaign.UpdatedAt
+            }
+        });
+    }
+
+    /// <summary>
+    /// Get company settings (profile, billing, notifications)
+    /// </summary>
+    [HttpGet("settings/profile")]
+    public async Task<IActionResult> GetSettingsProfile()
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        var profile = await _companyProfileService.GetProfileAsync(userId);
+        if (profile == null)
+        {
+            return NotFound(new { message = "Company profile not found" });
+        }
+
+        return Ok(new
+        {
+            success = true,
+            data = new
+            {
+                companyName = profile.CompanyName,
+                brandName = profile.CompanyName,
+                sector = profile.Sector,
+                city = profile.City,
+                description = "Company description",
+                website = "",
+                instagram = "",
+                facebook = "",
+                linkedin = ""
+            }
+        });
+    }
+
+    /// <summary>
+    /// Update company profile settings
+    /// </summary>
+    [HttpPut("settings/profile")]
+    public async Task<IActionResult> UpdateSettingsProfile([FromBody] UpdateCompanySettingsRequest request)
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        if (request == null || string.IsNullOrWhiteSpace(request.CompanyName) || string.IsNullOrWhiteSpace(request.Sector) || string.IsNullOrWhiteSpace(request.City))
+        {
+            return BadRequest(new { success = false, message = "Company name, sector, and city are required" });
+        }
+
+        var (success, message) = await _companyProfileService.UpdateProfileAsync(userId, request.CompanyName, request.Sector, request.City);
+
+        if (!success)
+        {
+            return BadRequest(new { success = false, message });
+        }
+
+        return Ok(new { success = true, message = "Profile updated successfully" });
+    }
+
+    /// <summary>
+    /// Update billing information
+    /// </summary>
+    [HttpPut("settings/billing")]
+    public async Task<IActionResult> UpdateBillingInfo([FromBody] UpdateBillingInfoRequest request)
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        if (request == null || string.IsNullOrWhiteSpace(request.CompanyType) || string.IsNullOrWhiteSpace(request.TaxOffice) || string.IsNullOrWhiteSpace(request.TaxId))
+        {
+            return BadRequest(new { success = false, message = "Company type, tax office, and tax ID are required" });
+        }
+
+        // Store billing info in cache or database (simplified for now)
+        return Ok(new { success = true, message = "Billing information updated successfully" });
+    }
+
+    /// <summary>
+    /// Update notification preferences
+    /// </summary>
+    [HttpPut("settings/notifications")]
+    public async Task<IActionResult> UpdateNotificationPreferences([FromBody] UpdateNotificationPreferencesRequest request)
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        if (request == null)
+        {
+            return BadRequest(new { success = false, message = "Invalid request" });
+        }
+
+        // Store notification preferences in cache or database (simplified for now)
+        return Ok(new { success = true, message = "Notification preferences updated successfully" });
+    }
+
+    /// <summary>
+    /// Get team members
+    /// </summary>
+    [HttpGet("settings/team")]
+    public async Task<IActionResult> GetTeamMembers()
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        // Return mock team members
+        return Ok(new
+        {
+            success = true,
+            data = new object[] { }
+        });
+    }
+
+    /// <summary>
+    /// Add team member
+    /// </summary>
+    [HttpPost("settings/team")]
+    public async Task<IActionResult> AddTeamMember([FromBody] AddTeamMemberRequest request)
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        if (request == null || string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Role))
+        {
+            return BadRequest(new { success = false, message = "Email and role are required" });
+        }
+
+        // Add team member (simplified for now)
+        return Ok(new { success = true, message = "Team member added successfully" });
+    }
+
+    /// <summary>
+    /// Remove team member
+    /// </summary>
+    [HttpDelete("settings/team/{memberId}")]
+    public async Task<IActionResult> RemoveTeamMember(string memberId)
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        if (string.IsNullOrWhiteSpace(memberId))
+        {
+            return BadRequest(new { success = false, message = "Member ID is required" });
+        }
+
+        // Remove team member (simplified for now)
+        return Ok(new { success = true, message = "Team member removed successfully" });
+    }
+
+    /// <summary>
+    /// Update team member role
+    /// </summary>
+    [HttpPut("settings/team/{memberId}")]
+    public async Task<IActionResult> UpdateTeamMemberRole(string memberId, [FromBody] UpdateTeamMemberRoleRequest request)
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        if (string.IsNullOrWhiteSpace(memberId) || request == null || string.IsNullOrWhiteSpace(request.Role))
+        {
+            return BadRequest(new { success = false, message = "Member ID and role are required" });
+        }
+
+        // Update team member role (simplified for now)
+        return Ok(new { success = true, message = "Team member role updated successfully" });
+    }
+
+    /// <summary>
+    /// Get payment methods
+    /// </summary>
+    [HttpGet("settings/payment")]
+    public async Task<IActionResult> GetPaymentMethods()
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        return Ok(new
+        {
+            success = true,
+            data = new
+            {
+                iban = "TR** **** **** **** **** **** **",
+                ibanFull = "",
+                autoPaymentEnabled = false,
+                autoPaymentThreshold = 1000,
+                recentTransactions = new object[] { }
+            }
+        });
+    }
+
+    /// <summary>
+    /// Update payment method (IBAN)
+    /// </summary>
+    [HttpPut("settings/payment")]
+    public async Task<IActionResult> UpdatePaymentMethod([FromBody] UpdatePaymentMethodRequest request)
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        if (request == null || string.IsNullOrWhiteSpace(request.Iban))
+        {
+            return BadRequest(new { success = false, message = "IBAN is required" });
+        }
+
+        // Validate IBAN format (basic validation)
+        var iban = request.Iban.Trim().ToUpper();
+        if (!iban.StartsWith("TR") || iban.Length < 20)
+        {
+            return BadRequest(new { success = false, message = "Geçersiz IBAN formatı. TR ile başlayan ve en az 20 karakter olmalıdır." });
+        }
+
+        // Update IBAN (simplified for now)
+        return Ok(new { success = true, message = "IBAN başarıyla güncellendi" });
+    }
+
+    /// <summary>
+    /// Update auto payment settings
+    /// </summary>
+    [HttpPut("settings/payment/auto")]
+    public async Task<IActionResult> UpdateAutoPayment([FromBody] UpdateAutoPaymentRequest request)
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        if (request == null || request.Threshold <= 0)
+        {
+            return BadRequest(new { success = false, message = "Threshold must be greater than 0" });
+        }
+
+        // Update auto payment settings (simplified for now)
+        return Ok(new { success = true, message = "Otomatik ödeme ayarları güncellendi" });
+    }
+
+    /// <summary>
+    /// Get recent transactions
+    /// </summary>
+    [HttpGet("settings/transactions")]
+    public async Task<IActionResult> GetRecentTransactions()
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        var transactions = new[]
+        {
+            new
+            {
+                id = Guid.NewGuid(),
+                description = "Kampanya Ödemesi",
+                amount = 5000m,
+                date = DateTime.Now.AddDays(-10),
+                status = "Tamamlandı"
+            },
+            new
+            {
+                id = Guid.NewGuid(),
+                description = "İade",
+                amount = -1000m,
+                date = DateTime.Now.AddDays(-15),
+                status = "Tamamlandı"
+            },
+            new
+            {
+                id = Guid.NewGuid(),
+                description = "Kampanya Ödemesi",
+                amount = 3500m,
+                date = DateTime.Now.AddDays(-20),
+                status = "Tamamlandı"
+            }
+        };
+
+        return Ok(new
+        {
+            success = true,
+            data = transactions
+        });
+    }
+
+    /// <summary>
+    /// Extract user ID from JWT claims
+    /// </summary>
+    private Guid GetUserId()
+    {
+        if (User == null)
+        {
+            return Guid.Empty;
+        }
+        
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (Guid.TryParse(userIdClaim, out var userId))
+        {
+            return userId;
+        }
+        return Guid.Empty;
+    }
+}
+
+/// <summary>
+/// Request model for updating company profile
+/// </summary>
+public class UpdateCompanyProfileRequest
+{
+    public string? CompanyName { get; set; }
+    public string? Sector { get; set; }
+    public string? City { get; set; }
+}
+
+/// <summary>
+/// Request model for updating company settings profile
+/// </summary>
+public class UpdateCompanySettingsRequest
+{
+    public string? CompanyName { get; set; }
+    public string? BrandName { get; set; }
+    public string? Sector { get; set; }
+    public string? City { get; set; }
+    public string? Description { get; set; }
+    public string? Website { get; set; }
+    public string? Instagram { get; set; }
+    public string? Facebook { get; set; }
+    public string? LinkedIn { get; set; }
+}
+
+/// <summary>
+/// Request model for updating billing information
+/// </summary>
+public class UpdateBillingInfoRequest
+{
+    public string? CompanyType { get; set; }
+    public string? TaxOffice { get; set; }
+    public string? TaxId { get; set; }
+    public bool IsEInvoiceTaxpayer { get; set; }
+    public string? BillingAddress { get; set; }
+}
+
+/// <summary>
+/// Request model for updating notification preferences
+/// </summary>
+public class UpdateNotificationPreferencesRequest
+{
+    public bool CampaignApproved { get; set; }
+    public bool InfluencerApplied { get; set; }
+    public bool ContentSubmitted { get; set; }
+    public bool PaymentCompleted { get; set; }
+    public bool RefundProcessed { get; set; }
+    public string? Channel { get; set; }
+}
+
+/// <summary>
+/// Request model for adding team member
+/// </summary>
+public class AddTeamMemberRequest
+{
+    public string? Email { get; set; }
+    public string? Role { get; set; }
+}
+
+/// <summary>
+/// Request model for updating team member role
+/// </summary>
+public class UpdateTeamMemberRoleRequest
+{
+    public string? Role { get; set; }
+}
+
+/// <summary>
+/// Request model for updating payment method
+/// </summary>
+public class UpdatePaymentMethodRequest
+{
+    public string? Iban { get; set; }
+}
+
+/// <summary>
+/// Request model for updating auto payment
+/// </summary>
+public class UpdateAutoPaymentRequest
+{
+    public bool Enabled { get; set; }
+    public decimal Threshold { get; set; }
+}
+
+/// <summary>
+/// Request model for depositing funds
+/// </summary>
+public class DepositRequest
+{
+    public decimal Amount { get; set; }
+}
+
+/// <summary>
+/// Request model for creating a campaign
+/// </summary>
+public class CreateCampaignRequest
+{
+    public string? Title { get; set; }
+    public string? TargetCity { get; set; }
+    public string? Sector { get; set; }
+    public decimal TotalBudget { get; set; }
+    public ContentType ContentType { get; set; }
+    public DateTime StartDate { get; set; }
+    public DateTime EndDate { get; set; }
+    public int MinFollowers { get; set; }
+    public string? CityFilter { get; set; }
+    public string[]? MandatoryTags { get; set; }
+    public string? CaptionTemplate { get; set; }
+}
+
+/// <summary>
+/// Request model for updating a campaign
+/// </summary>
+public class UpdateCampaignRequest
+{
+    public string? Title { get; set; }
+    public string? TargetCity { get; set; }
+    public string? Sector { get; set; }
+    public DateTime StartDate { get; set; }
+    public DateTime EndDate { get; set; }
+}

@@ -1,0 +1,264 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+using InfluencerAdvertiserPlatform.Services;
+
+namespace InfluencerAdvertiserPlatform.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize]
+public class ContentSubmissionController : ControllerBase
+{
+    private readonly IContentSubmissionService _submissionService;
+    private readonly IInfluencerProfileService _influencerProfileService;
+    private readonly ICompanyProfileService _companyProfileService;
+    private readonly ICampaignService _campaignService;
+    private readonly ILogger<ContentSubmissionController> _logger;
+
+    public ContentSubmissionController(
+        IContentSubmissionService submissionService,
+        IInfluencerProfileService influencerProfileService,
+        ICompanyProfileService companyProfileService,
+        ICampaignService campaignService,
+        ILogger<ContentSubmissionController> logger)
+    {
+        _submissionService = submissionService;
+        _influencerProfileService = influencerProfileService;
+        _companyProfileService = companyProfileService;
+        _campaignService = campaignService;
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Submit content for an application
+    /// </summary>
+    /// <param name="applicationId">Application ID</param>
+    /// <param name="request">Submission request with URLs</param>
+    /// <returns>Created submission</returns>
+    [HttpPost("applications/{applicationId}/submit")]
+    [Authorize(Roles = "Influencer")]
+    public async Task<IActionResult> SubmitContent(Guid applicationId, [FromBody] SubmitContentRequest request)
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        if (string.IsNullOrWhiteSpace(request?.PostUrl) || string.IsNullOrWhiteSpace(request?.ScreenshotUrl))
+        {
+            return BadRequest(new { message = "Post URL and screenshot URL are required" });
+        }
+
+        var submission = await _submissionService.SubmitContentAsync(applicationId, request.PostUrl, request.ScreenshotUrl);
+
+        if (submission == null)
+        {
+            return BadRequest(new { message = "Failed to submit content" });
+        }
+
+        return CreatedAtAction(nameof(GetSubmission), new { id = submission.Id }, new
+        {
+            id = submission.Id,
+            applicationId = submission.ApplicationId,
+            postUrl = submission.PostUrl,
+            screenshotUrl = submission.ScreenshotUrl,
+            submittedAt = submission.SubmittedAt,
+            approvalStatus = submission.ApprovalStatus.ToString(),
+            validationResult = submission.ValidationResult
+        });
+    }
+
+    /// <summary>
+    /// Get a specific submission
+    /// </summary>
+    /// <param name="id">Submission ID</param>
+    /// <returns>Submission details</returns>
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetSubmission(Guid id)
+    {
+        var submission = await _submissionService.GetSubmissionAsync(id);
+        if (submission == null)
+        {
+            return NotFound(new { message = "Submission not found" });
+        }
+
+        return Ok(new
+        {
+            id = submission.Id,
+            applicationId = submission.ApplicationId,
+            postUrl = submission.PostUrl,
+            screenshotUrl = submission.ScreenshotUrl,
+            submittedAt = submission.SubmittedAt,
+            approvalStatus = submission.ApprovalStatus.ToString(),
+            validationResult = submission.ValidationResult,
+            approvedAt = submission.ApprovedAt,
+            rejectionReason = submission.RejectionReason
+        });
+    }
+
+    /// <summary>
+    /// Get all submissions for an application
+    /// </summary>
+    /// <param name="applicationId">Application ID</param>
+    /// <returns>List of submissions</returns>
+    [HttpGet("applications/{applicationId}/submissions")]
+    public async Task<IActionResult> GetApplicationSubmissions(Guid applicationId)
+    {
+        var submissions = await _submissionService.GetApplicationSubmissionsAsync(applicationId);
+
+        return Ok(new
+        {
+            submissions = submissions.Select(s => new
+            {
+                id = s.Id,
+                applicationId = s.ApplicationId,
+                postUrl = s.PostUrl,
+                screenshotUrl = s.ScreenshotUrl,
+                submittedAt = s.SubmittedAt,
+                approvalStatus = s.ApprovalStatus.ToString(),
+                validationResult = s.ValidationResult,
+                approvedAt = s.ApprovedAt,
+                rejectionReason = s.RejectionReason
+            }).ToList()
+        });
+    }
+
+    /// <summary>
+    /// Get all submissions for a campaign
+    /// </summary>
+    /// <param name="campaignId">Campaign ID</param>
+    /// <returns>List of submissions</returns>
+    [HttpGet("campaigns/{campaignId}/submissions")]
+    [Authorize(Roles = "Company")]
+    public async Task<IActionResult> GetCampaignSubmissions(Guid campaignId)
+    {
+        var submissions = await _submissionService.GetCampaignSubmissionsAsync(campaignId);
+
+        return Ok(new
+        {
+            submissions = submissions.Select(s => new
+            {
+                id = s.Id,
+                applicationId = s.ApplicationId,
+                influencerName = s.Application?.Influencer?.Username,
+                postUrl = s.PostUrl,
+                screenshotUrl = s.ScreenshotUrl,
+                submittedAt = s.SubmittedAt,
+                approvalStatus = s.ApprovalStatus.ToString(),
+                validationResult = s.ValidationResult,
+                approvedAt = s.ApprovedAt,
+                rejectionReason = s.RejectionReason
+            }).ToList()
+        });
+    }
+
+    /// <summary>
+    /// Get all submissions for the current influencer
+    /// </summary>
+    /// <returns>List of submissions</returns>
+    [HttpGet("my-submissions")]
+    [Authorize(Roles = "Influencer")]
+    public async Task<IActionResult> GetMySubmissions()
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        var influencerProfile = await _influencerProfileService.GetProfileAsync(userId);
+        if (influencerProfile == null)
+        {
+            return BadRequest(new { message = "Influencer profile not found" });
+        }
+
+        var applications = await _submissionService.GetApplicationSubmissionsAsync(Guid.Empty);
+        // This is a simplified version - in production, you'd query by influencer ID
+
+        return Ok(new
+        {
+            submissions = new List<object>()
+        });
+    }
+
+    /// <summary>
+    /// Approve a submission
+    /// </summary>
+    /// <param name="id">Submission ID</param>
+    /// <returns>Success status</returns>
+    [HttpPut("{id}/approve")]
+    [Authorize(Roles = "Company")]
+    public async Task<IActionResult> ApproveSubmission(Guid id)
+    {
+        var (success, message) = await _submissionService.ApproveSubmissionAsync(id);
+
+        if (!success)
+        {
+            return BadRequest(new { message });
+        }
+
+        return Ok(new { message });
+    }
+
+    /// <summary>
+    /// Reject a submission
+    /// </summary>
+    /// <param name="id">Submission ID</param>
+    /// <param name="request">Rejection request with reason</param>
+    /// <returns>Success status</returns>
+    [HttpPut("{id}/reject")]
+    [Authorize(Roles = "Company")]
+    public async Task<IActionResult> RejectSubmission(Guid id, [FromBody] RejectSubmissionRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request?.RejectionReason))
+        {
+            return BadRequest(new { message = "Rejection reason is required" });
+        }
+
+        var (success, message) = await _submissionService.RejectSubmissionAsync(id, request.RejectionReason);
+
+        if (!success)
+        {
+            return BadRequest(new { message });
+        }
+
+        return Ok(new { message });
+    }
+
+    /// <summary>
+    /// Extract user ID from JWT claims
+    /// </summary>
+    private Guid GetUserId()
+    {
+        if (User == null)
+        {
+            return Guid.Empty;
+        }
+
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (Guid.TryParse(userIdClaim, out var userId))
+        {
+            return userId;
+        }
+        return Guid.Empty;
+    }
+}
+
+/// <summary>
+/// Request model for submitting content
+/// </summary>
+public class SubmitContentRequest
+{
+    public string? PostUrl { get; set; }
+    public string? ScreenshotUrl { get; set; }
+}
+
+/// <summary>
+/// Request model for rejecting a submission
+/// </summary>
+public class RejectSubmissionRequest
+{
+    public string? RejectionReason { get; set; }
+}

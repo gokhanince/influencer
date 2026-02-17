@@ -1,0 +1,207 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+using InfluencerAdvertiserPlatform.Services;
+using InfluencerAdvertiserPlatform.Data;
+
+namespace InfluencerAdvertiserPlatform.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize]
+public class FileUploadController : ControllerBase
+{
+    private readonly IFileUploadService _fileUploadService;
+    private readonly ApplicationDbContext _context;
+    private readonly ILogger<FileUploadController> _logger;
+
+    public FileUploadController(IFileUploadService fileUploadService, ApplicationDbContext context, ILogger<FileUploadController> logger)
+    {
+        _fileUploadService = fileUploadService;
+        _context = context;
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Upload profile picture
+    /// </summary>
+    [HttpPost("profile-picture")]
+    public async Task<IActionResult> UploadProfilePicture(IFormFile file)
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        if (file == null || file.Length == 0)
+        {
+            return BadRequest(new { message = "No file provided" });
+        }
+
+        var (success, filePath, message) = await _fileUploadService.UploadProfilePictureAsync(file, userId);
+
+        if (!success)
+        {
+            return BadRequest(new { message });
+        }
+
+        // Update user's profile picture URL
+        var user = await _context.Users.FindAsync(userId);
+        if (user != null)
+        {
+            user.ProfilePictureUrl = filePath;
+            user.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+        }
+
+        return Ok(new
+        {
+            message,
+            filePath,
+            fileName = Path.GetFileName(filePath),
+            fileSize = file.Length
+        });
+    }
+
+    /// <summary>
+    /// Upload campaign image
+    /// </summary>
+    [HttpPost("campaign-image/{campaignId}")]
+    [Authorize(Roles = "Company")]
+    public async Task<IActionResult> UploadCampaignImage(Guid campaignId, IFormFile file)
+    {
+        if (file == null || file.Length == 0)
+        {
+            return BadRequest(new { message = "No file provided" });
+        }
+
+        var (success, filePath, message) = await _fileUploadService.UploadCampaignImageAsync(file, campaignId);
+
+        if (!success)
+        {
+            return BadRequest(new { message });
+        }
+
+        return Ok(new
+        {
+            message,
+            filePath,
+            fileName = Path.GetFileName(filePath),
+            fileSize = file.Length
+        });
+    }
+
+    /// <summary>
+    /// Upload content submission
+    /// </summary>
+    [HttpPost("content-submission/{submissionId}")]
+    [Authorize(Roles = "Influencer")]
+    public async Task<IActionResult> UploadContentSubmission(Guid submissionId, IFormFile file)
+    {
+        if (file == null || file.Length == 0)
+        {
+            return BadRequest(new { message = "No file provided" });
+        }
+
+        var (success, filePath, message) = await _fileUploadService.UploadContentSubmissionAsync(file, submissionId);
+
+        if (!success)
+        {
+            return BadRequest(new { message });
+        }
+
+        return Ok(new
+        {
+            message,
+            filePath,
+            fileName = Path.GetFileName(filePath),
+            fileSize = file.Length
+        });
+    }
+
+    /// <summary>
+    /// Delete uploaded file
+    /// </summary>
+    [HttpDelete]
+    public async Task<IActionResult> DeleteFile([FromQuery] string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+        {
+            return BadRequest(new { message = "File path is required" });
+        }
+
+        var (success, message) = await _fileUploadService.DeleteFileAsync(filePath);
+
+        if (!success)
+        {
+            return BadRequest(new { message });
+        }
+
+        return Ok(new { message });
+    }
+
+    /// <summary>
+    /// Validate image file
+    /// </summary>
+    [HttpPost("validate-image")]
+    public IActionResult ValidateImage(IFormFile file)
+    {
+        if (file == null || file.Length == 0)
+        {
+            return BadRequest(new { message = "No file provided", valid = false });
+        }
+
+        var isValid = _fileUploadService.ValidateImageFile(file);
+
+        return Ok(new
+        {
+            valid = isValid,
+            message = isValid ? "Valid image file" : "Invalid image file",
+            fileName = file.FileName,
+            fileSize = file.Length,
+            contentType = file.ContentType
+        });
+    }
+
+    /// <summary>
+    /// Validate video file
+    /// </summary>
+    [HttpPost("validate-video")]
+    public IActionResult ValidateVideo(IFormFile file)
+    {
+        if (file == null || file.Length == 0)
+        {
+            return BadRequest(new { message = "No file provided", valid = false });
+        }
+
+        var isValid = _fileUploadService.ValidateVideoFile(file);
+
+        return Ok(new
+        {
+            valid = isValid,
+            message = isValid ? "Valid video file" : "Invalid video file",
+            fileName = file.FileName,
+            fileSize = file.Length,
+            contentType = file.ContentType
+        });
+    }
+
+    /// <summary>
+    /// Extract user ID from JWT claims
+    /// </summary>
+    private Guid GetUserId()
+    {
+        if (User == null)
+        {
+            return Guid.Empty;
+        }
+
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (Guid.TryParse(userIdClaim, out var userId))
+        {
+            return userId;
+        }
+        return Guid.Empty;
+    }
+}

@@ -1,0 +1,200 @@
+<div class="company-payment">
+  <div class="page-header">
+    <div class="header-with-back">
+      <button class="btn-back" routerLink="/company/settings">
+        <span class="back-icon">←</span> Geri Dön
+      </button>
+      <div>
+        <h2>💳 Ödeme Yöntemleri</h2>
+        <p>Kayıtlı kartlarınızı ve ödeme ayarlarınızı yönetin</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="content-card">
+    <!-- Add Payment Method Button -->
+    <div class="section-header">
+      <button class="btn btn-primary" (click)="toggleAddCardForm()">
+        <span>+</span> Yeni Ödeme Yöntemi Ekle
+      </button>
+    </div>
+
+    <!-- Add Card Form -->
+    <div class="add-card-form" *ngIf="showAddCardForm">
+      <div class="form-card">
+        <h3>Kredi Kartı Ekle</h3>
+        <form (ngSubmit)="addPaymentMethod()" class="payment-form">
+          <!-- Card Number -->
+          <div class="form-group">
+            <label for="cardNumber">Kart Numarası *</label>
+            <input
+              type="text"
+              id="cardNumber"
+              name="cardNumber"
+              [(ngModel)]="newPaymentMethod.cardNumber"
+              (input)="formatCardNumber($event)"
+              required
+              maxlength="19"
+              class="form-control"
+              placeholder="1234 5678 9012 3456"
+            />
+          </div>
+
+          <!-- Card Holder -->
+          <div class="form-group">
+            <label for="cardHolder">Kart Sahibi *</label>
+            <input
+              type="text"
+              id="cardHolder"
+              name="cardHolder"
+              [(ngModel)]="newPaymentMethod.cardHolder"
+              required
+              class="form-control"
+              placeholder="Ad Soyad"
+            />
+          </div>
+
+          <!-- Expiry Date -->
+          <div class="form-row">
+            <div class="form-group half">
+              <label for="expiryMonth">Son Kullanma Ay *</label>
+              <select
+                id="expiryMonth"
+                name="expiryMonth"
+                [(ngModel)]="newPaymentMethod.expiryMonth"
+                required
+                class="form-control"
+              >
+                <option value="">Ay</option>
+                <option value="01">01</option>
+                <option value="02">02</option>
+                <option value="03">03</option>
+                <option value="04">04</option>
+                <option value="05">05</option>
+                <option value="06">06</option>
+                <option value="07">07</option>
+                <option value="08">08</option>
+                <option value="09">09</option>
+                <option value="10">10</option>
+                <option value="11">11</option>
+                <option value="12">12</option>
+              </select>
+            </div>
+            <div class="form-group half">
+              <label for="expiryYear">Son Kullanma Yıl *</label>
+              <select
+                id="expiryYear"
+                name="expiryYear"
+                [(ngModel)]="newPaymentMethod.expiryYear"
+                required
+                class="form-control"
+              >
+                <option value="">Yıl</option>
+                <option value="24">2024</option>
+                <option value="25">2025</option>
+                <option value="26">2026</option>
+                <option value="27">2027</option>
+                <option value="28">2028</option>
+                <option value="29">2029</option>
+                <option value="30">2030</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- CVV -->
+          <div class="form-group">
+            <label for="cvv">CVV *</label>
+            <input
+              type="text"
+              id="cvv"
+              name="cvv"
+              [(ngModel)]="newPaymentMethod.cvv"
+              required
+              maxlength="4"
+              class="form-control"
+              placeholder="123"
+            />
+          </div>
+
+          <!-- Default Payment Method -->
+          <div class="form-group">
+            <label class="checkbox-label">
+              <input
+                type="checkbox"
+                id="isDefault"
+                name="isDefault"
+                [(ngModel)]="newPaymentMethod.isDefault"
+                class="checkbox-input"
+              />
+              <span class="checkbox-custom"></span>
+              Bu kartı varsayılan ödeme yöntemi yap
+            </label>
+          </div>
+
+          <!-- Actions -->
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" (click)="toggleAddCardForm()">
+              İptal
+            </button>
+            <button type="submit" class="btn btn-primary" [disabled]="loading">
+              <span *ngIf="loading">Ekleniyor...</span>
+              <span *ngIf="!loading">Ekle</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Payment Methods List -->
+    <div class="payment-methods-list" *ngIf="!loading; else loadingTemplate">
+      <div class="payment-method-item" *ngFor="let method of paymentMethods">
+        <div class="payment-method-info">
+          <div class="card-icon">💳</div>
+          <div class="card-details">
+            <div class="card-number">{{ method.cardNumber }}</div>
+            <div class="card-holder">{{ method.cardHolder }}</div>
+            <div class="card-expiry">{{ method.expiryMonth }}/{{ method.expiryYear }}</div>
+            <div class="default-badge" *ngIf="method.isDefault">Varsayılan</div>
+          </div>
+        </div>
+        <div class="payment-method-actions">
+          <button 
+            class="btn btn-sm btn-outline" 
+            (click)="setDefaultPaymentMethod(method.id)"
+            *ngIf="!method.isDefault"
+          >
+            Varsayılan Yap
+          </button>
+          <button 
+            class="btn btn-sm btn-danger" 
+            (click)="deletePaymentMethod(method.id)"
+          >
+            Sil
+          </button>
+        </div>
+      </div>
+
+      <div class="empty-state" *ngIf="paymentMethods.length === 0">
+        <div class="empty-icon">💳</div>
+        <h3>Henüz ödeme yöntemi eklenmemiş</h3>
+        <p>Ödeme yapmak için yeni bir ödeme yöntemi ekleyin</p>
+      </div>
+    </div>
+
+    <!-- Messages -->
+    <div class="alert alert-success" *ngIf="successMessage">
+      {{ successMessage }}
+    </div>
+    <div class="alert alert-error" *ngIf="errorMessage">
+      {{ errorMessage }}
+    </div>
+  </div>
+
+  <!-- Loading Template -->
+  <ng-template #loadingTemplate>
+    <div class="loading-spinner">
+      <div class="spinner"></div>
+      <p>Ödeme yöntemleri yükleniyor...</p>
+    </div>
+  </ng-template>
+</div>

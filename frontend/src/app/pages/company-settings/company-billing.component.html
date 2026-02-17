@@ -1,0 +1,123 @@
+<div class="company-billing">
+  <div class="page-header">
+    <div class="header-with-back">
+      <button class="btn-back" routerLink="/company/settings">
+        <span class="back-icon">←</span> Geri Dön
+      </button>
+      <div>
+        <h2>📋 Faturalama</h2>
+        <p>Fatura bilgilerinizi ve vergi detaylarınızı yönetin</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="content-card" *ngIf="!loading; else loadingTemplate">
+    <form (ngSubmit)="updateBilling()" class="billing-form">
+      <!-- Company Type -->
+      <div class="form-group">
+        <label for="companyType">Şirket Türü *</label>
+        <select
+          id="companyType"
+          name="companyType"
+          [(ngModel)]="billingForm.companyType"
+          required
+          class="form-control"
+        >
+          <option value="">Şirket türü seçin</option>
+          <option value="limited">Limited Şirket</option>
+          <option value="anonymous">Anonim Şirket</option>
+          <option value="sole">Şahıs Şirketi</option>
+          <option value="collective">Kolektif Şirket</option>
+          <option value="commandite">Komandit Şirket</option>
+        </select>
+      </div>
+
+      <!-- Tax Office -->
+      <div class="form-group">
+        <label for="taxOffice">Vergi Dairesi *</label>
+        <input
+          type="text"
+          id="taxOffice"
+          name="taxOffice"
+          [(ngModel)]="billingForm.taxOffice"
+          required
+          class="form-control"
+          placeholder="Vergi dairesini girin"
+        />
+      </div>
+
+      <!-- Tax ID -->
+      <div class="form-group">
+        <label for="taxId">Vergi Numarası / TCKN *</label>
+        <input
+          type="text"
+          id="taxId"
+          name="taxId"
+          [(ngModel)]="billingForm.taxId"
+          required
+          class="form-control"
+          placeholder="Vergi numarasını veya TCKN girin"
+        />
+      </div>
+
+      <!-- E-Invoice Taxpayer -->
+      <div class="form-group">
+        <label class="checkbox-label">
+          <input
+            type="checkbox"
+            id="isEInvoiceTaxpayer"
+            name="isEInvoiceTaxpayer"
+            [(ngModel)]="billingForm.isEInvoiceTaxpayer"
+            class="checkbox-input"
+          />
+          <span class="checkbox-custom"></span>
+          E-Fatura mükellefiyim
+        </label>
+        <small class="form-help">
+          E-Fatura mükellefiyseniz bu kutuyu işaretleyin
+        </small>
+      </div>
+
+      <!-- Billing Address -->
+      <div class="form-group">
+        <label for="billingAddress">Fatura Adresi *</label>
+        <textarea
+          id="billingAddress"
+          name="billingAddress"
+          [(ngModel)]="billingForm.billingAddress"
+          required
+          rows="3"
+          class="form-control"
+          placeholder="Fatura adresini girin"
+        ></textarea>
+      </div>
+
+      <!-- Messages -->
+      <div class="alert alert-success" *ngIf="successMessage">
+        {{ successMessage }}
+      </div>
+      <div class="alert alert-error" *ngIf="errorMessage">
+        {{ errorMessage }}
+      </div>
+
+      <!-- Actions -->
+      <div class="form-actions">
+        <button type="button" class="btn btn-secondary" (click)="cancel()">
+          İptal
+        </button>
+        <button type="submit" class="btn btn-primary" [disabled]="loading">
+          <span *ngIf="loading">Kaydediliyor...</span>
+          <span *ngIf="!loading">Kaydet</span>
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Loading Template -->
+  <ng-template #loadingTemplate>
+    <div class="loading-spinner">
+      <div class="spinner"></div>
+      <p>Faturalama bilgileri yükleniyor...</p>
+    </div>
+  </ng-template>
+</div>

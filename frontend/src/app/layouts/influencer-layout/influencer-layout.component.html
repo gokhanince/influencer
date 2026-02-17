@@ -1,0 +1,73 @@
+<div class="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-gray-50">
+  <!-- Modern Navigation Bar (Consistent across all influencer pages) -->
+  <nav class="bg-white shadow-md border-b border-gray-200 sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between items-center h-16">
+        <!-- Logo & Brand -->
+        <div class="flex items-center space-x-4">
+          <div class="flex items-center space-x-2 cursor-pointer" routerLink="/influencer">
+            <div class="w-10 h-10 bg-gradient-to-br from-purple-600 to-pink-600 rounded-lg flex items-center justify-center">
+              <span class="text-white font-bold text-xl">✨</span>
+            </div>
+            <div>
+              <h1 class="text-xl font-bold text-gray-900">Influencer Portalı</h1>
+              <p class="text-xs text-gray-500">İçerik Yaratıcı Merkezi</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Side Actions -->
+        <div class="flex items-center space-x-4">
+          <!-- Pano Link -->
+          <a routerLink="/influencer" class="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition" title="Pano">
+            <span class="text-xl">🏠</span>
+          </a>
+
+          <!-- Settings -->
+          <button routerLink="/influencer/settings" class="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition" title="Ayarlar">
+            <span class="text-xl">⚙️</span>
+          </button>
+
+          <!-- User Profile Dropdown -->
+          <div class="relative">
+            <button (click)="toggleProfileDropdown()" class="flex items-center space-x-3 p-2 hover:bg-gray-100 rounded-lg transition">
+              <div class="w-8 h-8 bg-gradient-to-br from-purple-600 to-pink-600 rounded-full flex items-center justify-center overflow-hidden">
+                <img *ngIf="influencerProfile?.profilePictureUrl" 
+                     [src]="'http://localhost:5002' + influencerProfile.profilePictureUrl" 
+                     [alt]="influencerProfile?.username || 'Profile'" 
+                     class="w-full h-full object-cover">
+                <span *ngIf="!influencerProfile?.profilePictureUrl" 
+                      class="text-white font-semibold text-sm">{{ influencerProfile?.username?.charAt(0) || 'I' }}</span>
+              </div>
+              <span class="hidden md:block text-sm font-medium text-gray-700">{{ influencerProfile?.username || 'Influencer' }}</span>
+              <span class="text-gray-400">▼</span>
+            </button>
+            
+            <!-- Dropdown Menu -->
+            <div *ngIf="isProfileDropdownOpen" 
+                 class="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-50">
+              <a routerLink="/influencer/settings" 
+                 (click)="isProfileDropdownOpen = false"
+                 class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition">
+                ⚙️ Profil Ayarları
+              </a>
+              <a routerLink="/influencer/change-password" 
+                 (click)="isProfileDropdownOpen = false"
+                 class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition">
+                🔒 Şifre Değiştir
+              </a>
+              <div class="border-t border-gray-100 my-1"></div>
+              <button (click)="onLogout()" 
+                      class="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition">
+                🚪 Çıkış Yap
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Content Area -->
+  <router-outlet></router-outlet>
+</div>

@@ -1,0 +1,224 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+using InfluencerAdvertiserPlatform.Services;
+using InfluencerAdvertiserPlatform.Models;
+using InfluencerAdvertiserPlatform.Data;
+
+namespace InfluencerAdvertiserPlatform.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize(Roles = "Company")]
+public class SimpleCompanyController : ControllerBase
+{
+    private readonly ICompanyProfileService _companyProfileService;
+    private readonly ApplicationDbContext _context;
+    private readonly ILogger<SimpleCompanyController> _logger;
+
+    public SimpleCompanyController(ICompanyProfileService companyProfileService, ApplicationDbContext context, ILogger<SimpleCompanyController> logger)
+    {
+        _companyProfileService = companyProfileService;
+        _context = context;
+        _logger = logger;
+    }
+
+    private Guid GetUserId()
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
+        return userIdClaim != null ? Guid.Parse(userIdClaim.Value) : Guid.Empty;
+    }
+
+    /// <summary>
+    /// Get the current company's profile
+    /// </summary>
+    [HttpGet("profile")]
+    public async Task<IActionResult> GetProfile()
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        var profile = await _companyProfileService.GetProfileAsync(userId);
+        if (profile == null)
+        {
+            return NotFound(new { message = "Company profile not found" });
+        }
+
+        return Ok(new
+        {
+            id = profile.Id,
+            companyName = profile.CompanyName,
+            sector = profile.Sector,
+            city = profile.City,
+            balance = profile.Balance,
+            createdAt = profile.CreatedAt
+        });
+    }
+
+    /// <summary>
+    /// Create a new campaign
+    /// </summary>
+    [HttpPost("campaigns")]
+    public async Task<IActionResult> CreateCampaign([FromBody] CreateCampaignRequest request)
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        // Basic validation
+        if (string.IsNullOrWhiteSpace(request?.Title) ||
+            request?.TotalBudget <= 0 ||
+            request?.StartDate >= request?.EndDate ||
+            request?.MinFollowers < 0)
+        {
+            return BadRequest(new { message = "Title, budget, dates, and min followers are required with valid values" });
+        }
+
+        // Get company profile to get company ID
+        var companyProfile = await _companyProfileService.GetProfileAsync(userId);
+        if (companyProfile == null)
+        {
+            return BadRequest(new { message = "Company profile not found" });
+        }
+
+        // Set default values for optional fields
+        var targetCity = request.TargetCity ?? "";
+        var sector = request.Sector ?? "";
+        var cityFilter = request.CityFilter ?? "";
+        var mandatoryTags = request.MandatoryTags ?? new string[] { "influencer" };
+        var captionTemplate = request.CaptionTemplate ?? "";
+
+        // Create campaign directly
+        var campaign = new Campaign
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = companyProfile.Id,
+            Title = request.Title,
+            Description = request.Description ?? "",
+            TargetCity = targetCity,
+            Sector = sector,
+            TotalBudget = request.TotalBudget,
+            ContentType = request.ContentType,
+            StartDate = request.StartDate,
+            EndDate = request.EndDate,
+            MinFollowers = request.MinFollowers,
+            CityFilter = cityFilter,
+            MandatoryTags = mandatoryTags,
+            CaptionTemplate = captionTemplate,
+            Status = CampaignStatus.Pending,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        _context.Campaigns.Add(campaign);
+        await _context.SaveChangesAsync();
+
+        return CreatedAtAction(nameof(GetCampaign), new { id = campaign.Id }, new
+        {
+            id = campaign.Id,
+            title = campaign.Title,
+            description = campaign.Description,
+            targetCity = campaign.TargetCity,
+            sector = campaign.Sector,
+            totalBudget = campaign.TotalBudget,
+            contentType = campaign.ContentType.ToString(),
+            startDate = campaign.StartDate,
+            endDate = campaign.EndDate,
+            status = campaign.Status.ToString(),
+            createdAt = campaign.CreatedAt
+        });
+    }
+
+    /// <summary>
+    /// Get all campaigns for the current company
+    /// </summary>
+    [HttpGet("campaigns")]
+    public async Task<IActionResult> GetCampaigns()
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        var companyProfile = await _companyProfileService.GetProfileAsync(userId);
+        if (companyProfile == null)
+        {
+            return BadRequest(new { message = "Company profile not found" });
+        }
+
+        var campaigns = await _context.Campaigns
+            .Where(c => c.CompanyId == companyProfile.Id)
+            .OrderByDescending(c => c.CreatedAt)
+            .ToListAsync();
+
+        return Ok(new
+        {
+            campaigns = campaigns.Select(c => new
+            {
+                id = c.Id,
+                title = c.Title,
+                description = c.Description,
+                targetCity = c.TargetCity,
+                sector = c.Sector,
+                totalBudget = c.TotalBudget,
+                contentType = c.ContentType.ToString(),
+                startDate = c.StartDate,
+                endDate = c.EndDate,
+                status = c.Status.ToString(),
+                createdAt = c.CreatedAt
+            }).ToList()
+        });
+    }
+
+    /// <summary>
+    /// Get a specific campaign by ID
+    /// </summary>
+    [HttpGet("campaigns/{id}")]
+    public async Task<IActionResult> GetCampaign(Guid id)
+    {
+        var userId = GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Unauthorized(new { message = "User not authenticated" });
+        }
+
+        var campaign = await _context.Campaigns.FindAsync(id);
+        if (campaign == null)
+        {
+            return NotFound(new { message = "Campaign not found" });
+        }
+
+        // Verify the campaign belongs to the current company
+        var companyProfile = await _companyProfileService.GetProfileAsync(userId);
+        if (companyProfile == null || campaign.CompanyId != companyProfile.Id)
+        {
+            return Forbid();
+        }
+
+        return Ok(new
+        {
+            id = campaign.Id,
+            title = campaign.Title,
+            description = campaign.Description,
+            targetCity = campaign.TargetCity,
+            sector = campaign.Sector,
+            totalBudget = campaign.TotalBudget,
+            contentType = campaign.ContentType.ToString(),
+            startDate = campaign.StartDate,
+            endDate = campaign.EndDate,
+            minFollowers = campaign.MinFollowers,
+            cityFilter = campaign.CityFilter,
+            mandatoryTags = campaign.MandatoryTags,
+            captionTemplate = campaign.CaptionTemplate,
+            status = campaign.Status.ToString(),
+            createdAt = campaign.CreatedAt,
+            updatedAt = campaign.UpdatedAt
+        });
+    }
+}

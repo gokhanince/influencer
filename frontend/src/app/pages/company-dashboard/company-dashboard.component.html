@@ -1,0 +1,275 @@
+<div class="p-8">
+    <!-- Breadcrumb -->
+    <nav class="flex mb-6" aria-label="Breadcrumb">
+      <ol class="inline-flex items-center space-x-1 md:space-x-3">
+        <li class="inline-flex items-center">
+          <a href="#" class="inline-flex items-center text-sm font-medium text-gray-700 hover:text-blue-600">
+            <svg class="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 20 20">
+              <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"></path>
+            </svg>
+            Pano
+          </a>
+        </li>
+        <li>
+          <div class="flex items-center">
+            <svg class="w-6 h-6 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
+              <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path>
+            </svg>
+            <span class="ml-1 text-sm font-medium text-gray-500 md:ml-2">Şirket</span>
+          </div>
+        </li>
+      </ol>
+    </nav>
+
+    <!-- Loading State -->
+    <div *ngIf="loading" class="flex justify-center items-center h-64">
+      <div class="text-center">
+        <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <p class="mt-4 text-gray-600">Panonuz yükleniyor...</p>
+      </div>
+    </div>
+
+    <!-- Error State -->
+    <div *ngIf="error && !loading" class="bg-red-50 border border-red-200 rounded-xl p-6 mb-6">
+      <div class="flex items-center">
+        <svg class="h-6 w-6 text-red-600 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
+        <p class="text-red-800 font-medium">{{ error }}</p>
+      </div>
+    </div>
+
+    <!-- Company Profile Card -->
+    <div *ngIf="companyProfile && !loading" class="bg-white rounded-xl shadow-sm border border-gray-100 mb-8 overflow-hidden">
+      <div class="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-8">
+        <div class="flex justify-between items-start">
+          <div class="flex items-center space-x-4">
+            <div class="w-16 h-16 bg-white rounded-xl flex items-center justify-center shadow-lg">
+              <span class="text-2xl font-bold text-blue-600">{{ companyProfile.companyName.charAt(0) }}</span>
+            </div>
+            <div>
+              <h2 class="text-2xl font-bold text-white">{{ companyProfile.companyName }}</h2>
+              <p class="text-blue-100 mt-1 flex items-center">
+                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                </svg>
+                {{ companyProfile.sector }} • {{ companyProfile.city }}
+              </p>
+            </div>
+          </div>
+          <button (click)="editProfile()" class="px-4 py-2 bg-white text-blue-600 rounded-lg hover:bg-blue-50 transition font-medium">
+            Profili Düzenle
+          </button>
+        </div>
+      </div>
+
+      <!-- Enhanced Stats Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 p-6 bg-gray-50">
+        <div class="bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow border border-gray-100 overflow-hidden">
+          <div class="p-6">
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex items-center justify-center w-12 h-12 bg-blue-100 rounded-lg">
+                <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+              </div>
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                Aktif
+              </span>
+            </div>
+            <p class="text-sm font-medium text-gray-600 mb-1">Hesap Bakiyesi</p>
+            <p class="text-3xl font-bold text-gray-900">{{ formatCurrency(companyProfile.balance) }}</p>
+            <p class="text-xs text-gray-500 mt-2">Kampanyalar için kullanılabilir</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow border border-gray-100 overflow-hidden">
+          <div class="p-6">
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex items-center justify-center w-12 h-12 bg-green-100 rounded-lg">
+                <svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+              </div>
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                +{{ getActiveCampaignsCount() }}
+              </span>
+            </div>
+            <p class="text-sm font-medium text-gray-600 mb-1">Aktif Kampanyalar</p>
+            <p class="text-3xl font-bold text-gray-900">{{ getActiveCampaignsCount() }}</p>
+            <p class="text-xs text-gray-500 mt-2">Şu anda çalışan</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow border border-gray-100 overflow-hidden">
+          <div class="p-6">
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex items-center justify-center w-12 h-12 bg-purple-100 rounded-lg">
+                <svg class="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                </svg>
+              </div>
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                Toplam
+              </span>
+            </div>
+            <p class="text-sm font-medium text-gray-600 mb-1">Toplam Kampanyalar</p>
+            <p class="text-3xl font-bold text-gray-900">{{ campaigns.length }}</p>
+            <p class="text-xs text-gray-500 mt-2">Tüm zamanlar</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Content Card with Modern Tabs -->
+    <div *ngIf="!loading" class="bg-white rounded-xl shadow-sm border border-gray-100">
+      <!-- Enhanced Tab Navigation -->
+      <div class="border-b border-gray-200">
+        <nav class="flex space-x-8 px-6" aria-label="Tabs">
+          <button
+            (click)="activeTab = 'overview'"
+            [class.border-blue-600]="activeTab === 'overview'"
+            [class.text-blue-600]="activeTab === 'overview'"
+            [class.border-transparent]="activeTab !== 'overview'"
+            [class.text-gray-500]="activeTab !== 'overview'"
+            class="py-4 px-1 border-b-2 font-medium text-sm hover:text-gray-700 hover:border-gray-300 transition-colors flex items-center space-x-2"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+            </svg>
+            <span>Genel Bakış</span>
+          </button>
+          <button
+            (click)="activeTab = 'campaigns'"
+            [class.border-blue-600]="activeTab === 'campaigns'"
+            [class.text-blue-600]="activeTab === 'campaigns'"
+            [class.border-transparent]="activeTab !== 'campaigns'"
+            [class.text-gray-500]="activeTab !== 'campaigns'"
+            class="py-4 px-1 border-b-2 font-medium text-sm hover:text-gray-700 hover:border-gray-300 transition-colors flex items-center space-x-2"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+            </svg>
+            <span>Kampanyalar</span>
+            <span class="ml-2 py-0.5 px-2 rounded-full text-xs font-medium bg-blue-100 text-blue-800">{{ campaigns.length }}</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Tab Content -->
+      <div class="p-6">
+        <!-- Overview Tab -->
+        <div *ngIf="activeTab === 'overview'" class="space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Quick Actions Card -->
+            <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-6 border border-blue-200">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-gray-900">Hızlı İşlemler</h3>
+                <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                </svg>
+              </div>
+              <button (click)="createCampaign()" class="w-full px-6 py-4 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium shadow-sm hover:shadow-md flex items-center justify-center space-x-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                </svg>
+                <span>Yeni Kampanya Oluştur</span>
+              </button>
+              <p class="text-sm text-gray-600 mt-4 text-center">Bugün influencerlara ulaşmaya başlayın</p>
+            </div>
+
+            <!-- Campaign Stats Card -->
+            <div class="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl p-6 border border-purple-200">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-gray-900">Kampanya İstatistikleri</h3>
+                <svg class="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                </svg>
+              </div>
+              <ul class="space-y-3">
+                <li class="flex justify-between items-center py-2 border-b border-purple-200">
+                  <span class="text-gray-700 font-medium">Toplam Kampanyalar</span>
+                  <span class="text-xl font-bold text-purple-600">{{ campaigns.length }}</span>
+                </li>
+                <li class="flex justify-between items-center py-2 border-b border-purple-200">
+                  <span class="text-gray-700 font-medium">Şu Anda Aktif</span>
+                  <span class="text-xl font-bold text-purple-600">{{ getActiveCampaignsCount() }}</span>
+                </li>
+                <li class="flex justify-between items-center py-2">
+                  <span class="text-gray-700 font-medium">Başarı Oranı</span>
+                  <span class="text-xl font-bold text-purple-600">85%</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Campaigns Tab -->
+        <div *ngIf="activeTab === 'campaigns'">
+          <div class="flex justify-between items-center mb-6">
+            <h3 class="text-xl font-semibold text-gray-900">Kampanyalarınız</h3>
+            <button (click)="createCampaign()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm font-medium flex items-center space-x-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+              </svg>
+              <span>Yeni Kampanya</span>
+            </button>
+          </div>
+
+          <!-- Empty State -->
+          <div *ngIf="campaigns.length === 0" class="text-center py-16">
+            <div class="inline-flex items-center justify-center w-16 h-16 bg-gray-100 rounded-full mb-4">
+              <svg class="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+              </svg>
+            </div>
+            <h3 class="text-lg font-medium text-gray-900 mb-2">Henüz kampanya yok</h3>
+            <p class="text-gray-600 mb-6">İlk kampanyanızı oluşturarak başlayın</p>
+            <button (click)="createCampaign()" class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium">
+              İlk Kampanyanızı Oluşturun
+            </button>
+          </div>
+
+          <!-- Campaigns Table -->
+          <div *ngIf="campaigns.length > 0" class="overflow-x-auto rounded-lg border border-gray-200">
+            <table class="w-full">
+              <thead class="bg-gray-50">
+                <tr>
+                  <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Kampanya</th>
+                  <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Bütçe</th>
+                  <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Durum</th>
+                  <th class="px-6 py-4 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">İşlemler</th>
+                </tr>
+              </thead>
+              <tbody class="bg-white divide-y divide-gray-200">
+                <tr *ngFor="let campaign of campaigns" class="hover:bg-gray-50 transition">
+                  <td class="px-6 py-4">
+                    <div class="flex items-center">
+                      <div class="flex-shrink-0 h-10 w-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
+                        <span class="text-white font-semibold text-sm">{{ campaign.title.charAt(0) }}</span>
+                      </div>
+                      <div class="ml-4">
+                        <div class="text-sm font-medium text-gray-900">{{ campaign.title }}</div>
+                        <div class="text-sm text-gray-500">Yakın zamanda oluşturuldu</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="text-sm font-semibold text-gray-900">{{ formatCurrency(campaign.totalBudget) }}</div>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <span [ngClass]="getStatusColor(campaign.status)">{{ campaign.status }}</span>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                    <button (click)="viewCampaign(campaign.id)" class="text-blue-600 hover:text-blue-900 mr-3">Görüntüle</button>
+                    <button (click)="editCampaign(campaign.id)" class="text-green-600 hover:text-green-900 mr-3">Düzenle</button>
+                    <button (click)="deleteCampaign(campaign.id)" class="text-red-600 hover:text-red-900">Sil</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+</div>

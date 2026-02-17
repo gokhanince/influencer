@@ -1,0 +1,123 @@
+using Microsoft.EntityFrameworkCore;
+using InfluencerAdvertiserPlatform.Data;
+using InfluencerAdvertiserPlatform.Models;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace InfluencerAdvertiserPlatform.Services;
+
+public class ContentValidationService : IContentValidationService
+{
+    private readonly ApplicationDbContext _context;
+
+    public ContentValidationService(ApplicationDbContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<(bool IsValid, string ValidationResult)> ValidateContentAsync(Guid applicationId, string postUrl, string screenshotUrl)
+    {
+        var application = await _context.CampaignApplications
+            .Include(a => a.Campaign)
+            .ThenInclude(c => c.Rule)
+            .FirstOrDefaultAsync(a => a.Id == applicationId);
+
+        if (application?.Campaign?.Rule == null)
+        {
+            return (false, JsonSerializer.Serialize(new { error = "Campaign or rules not found" }));
+        }
+
+        var validationErrors = new List<string>();
+
+        // Validate URL format
+        if (!IsValidUrl(postUrl))
+        {
+            validationErrors.Add("Invalid post URL format");
+        }
+
+        if (!IsValidUrl(screenshotUrl))
+        {
+            validationErrors.Add("Invalid screenshot URL format");
+        }
+
+        // Validate mandatory tags (simulated - in real app would fetch content from URL)
+        var mandatoryTags = JsonSerializer.Deserialize<string[]>(application.Campaign.Rule.MandatoryTags) ?? new string[] { };
+        if (!ValidateMandatoryTags(postUrl, mandatoryTags))
+        {
+            validationErrors.Add($"Missing mandatory tags: {string.Join(", ", mandatoryTags)}");
+        }
+
+        // Validate content type
+        if (!ValidateContentType(application.Campaign.ContentType, application.Campaign.Rule.ContentType))
+        {
+            validationErrors.Add($"Content type mismatch. Expected: {application.Campaign.Rule.ContentType}");
+        }
+
+        var isValid = validationErrors.Count == 0;
+        var validationResult = JsonSerializer.Serialize(new
+        {
+            isValid,
+            errors = validationErrors,
+            timestamp = DateTime.UtcNow
+        });
+
+        return (isValid, validationResult);
+    }
+
+    public bool ValidateMandatoryTags(string content, string[] mandatoryTags)
+    {
+        if (mandatoryTags == null || mandatoryTags.Length == 0)
+        {
+            return true;
+        }
+
+        foreach (var tag in mandatoryTags)
+        {
+            if (!content.Contains($"#{tag}", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public bool ValidateBrandMention(string content, string brandName)
+    {
+        if (string.IsNullOrWhiteSpace(brandName))
+        {
+            return true;
+        }
+
+        return content.Contains(brandName, StringComparison.OrdinalIgnoreCase) ||
+               content.Contains($"@{brandName}", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public bool ValidatePostingDateRange(DateTime postDate, DateTime startDate, DateTime endDate)
+    {
+        return postDate >= startDate && postDate <= endDate;
+    }
+
+    public bool ValidateContentType(ContentType submittedType, ContentType requiredType)
+    {
+        return submittedType == requiredType;
+    }
+
+    private bool IsValidUrl(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return false;
+        }
+
+        try
+        {
+            var uri = new Uri(url);
+            return uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+}

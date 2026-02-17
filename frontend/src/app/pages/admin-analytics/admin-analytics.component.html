@@ -1,0 +1,40 @@
+<div class="min-h-screen bg-gray-50 p-8">
+  <div class="max-w-6xl mx-auto">
+    <h1 class="text-3xl font-bold text-gray-900 mb-8">Analitik</h1>
+
+    <div *ngIf="errorMessage" class="p-4 bg-red-100 text-red-700 rounded-lg mb-6">
+      {{ errorMessage }}
+    </div>
+
+    <div *ngIf="loading" class="text-center py-12">
+      <p class="text-gray-600">Yükleniyor...</p>
+    </div>
+
+    <div *ngIf="!loading" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <div class="text-gray-600 text-sm font-semibold mb-2">Son 5 Dakika Aktif Kullanıcılar</div>
+        <div class="text-4xl font-bold text-blue-600">{{ analytics.activeUsersLast5Min }}</div>
+      </div>
+
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <div class="text-gray-600 text-sm font-semibold mb-2">Bugün Aktif Kullanıcılar</div>
+        <div class="text-4xl font-bold text-green-600">{{ analytics.activeUsersToday }}</div>
+      </div>
+
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <div class="text-gray-600 text-sm font-semibold mb-2">Toplam Kullanıcılar</div>
+        <div class="text-4xl font-bold text-purple-600">{{ analytics.totalUsers }}</div>
+      </div>
+
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <div class="text-gray-600 text-sm font-semibold mb-2">Toplam Kampanyalar</div>
+        <div class="text-4xl font-bold text-orange-600">{{ analytics.totalCampaigns }}</div>
+      </div>
+
+      <div class="bg-white rounded-lg shadow-md p-6">
+        <div class="text-gray-600 text-sm font-semibold mb-2">Toplam Şikayetler</div>
+        <div class="text-4xl font-bold text-red-600">{{ analytics.totalComplaints }}</div>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,31 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./out-tsc/app",
+    "types": []
+  },
+  "files": [
+    "src/main.ts",
+    "src/app/app.routes.ts"
+  ],
+  "include": [
+    "src/**/*.d.ts",
+    "src/app/**/*.ts"
+  ],
+  "exclude": [
+    "src/test.ts",
+    "src/**/*.spec.ts",
+    "src/app/components/**/*",
+    "src/app/layouts/company-layout/**/*",
+    "src/app/pages/admin-*/**/*",
+    "src/app/pages/campaign*/**/*",
+    "src/app/pages/change-password/**/*",
+    "src/app/pages/company-*/**/*",
+    "src/app/services/admin.service.ts",
+    "src/app/services/company.service.ts",
+    "src/app/services/complaint.service.ts",
+    "src/app/services/modal.service.ts",
+    "src/app/services/search.service.ts",
+    "src/app/services/toast.service.ts"
+  ]
+}

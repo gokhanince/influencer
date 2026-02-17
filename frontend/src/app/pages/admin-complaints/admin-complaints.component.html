@@ -1,0 +1,66 @@
+<div class="min-h-screen bg-gray-50 p-8">
+  <div class="max-w-6xl mx-auto">
+    <h1 class="text-3xl font-bold text-gray-900 mb-8">Şikayetler</h1>
+
+    <div *ngIf="errorMessage" class="p-4 bg-red-100 text-red-700 rounded-lg mb-6">
+      {{ errorMessage }}
+    </div>
+
+    <div *ngIf="successMessage" class="p-4 bg-green-100 text-green-700 rounded-lg mb-6">
+      {{ successMessage }}
+    </div>
+
+    <div class="bg-white rounded-lg shadow-md p-6">
+      <div *ngIf="loading" class="text-center py-8">
+        <p class="text-gray-600">Yükleniyor...</p>
+      </div>
+
+      <div *ngIf="!loading && complaints.length === 0" class="text-center py-8">
+        <p class="text-gray-600">Şikayet bulunamadı.</p>
+      </div>
+
+      <div *ngIf="!loading && complaints.length > 0" class="overflow-x-auto">
+        <table class="w-full">
+          <thead class="bg-gray-100 border-b">
+            <tr>
+              <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Kampanya</th>
+              <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Şikayet Eden</th>
+              <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Neden</th>
+              <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Durum</th>
+              <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Tarih</th>
+              <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">İşlem</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let complaint of complaints" class="border-b hover:bg-gray-50">
+              <td class="px-4 py-3 text-sm text-gray-900">{{ complaint.campaignTitle }}</td>
+              <td class="px-4 py-3 text-sm text-gray-900">{{ complaint.userEmail }}</td>
+              <td class="px-4 py-3 text-sm text-gray-900">{{ complaint.reason }}</td>
+              <td class="px-4 py-3 text-sm">
+                <span
+                  [ngClass]="{
+                    'px-3 py-1 rounded-full text-xs font-semibold': true,
+                    'bg-yellow-100 text-yellow-800': complaint.status === 'Pending',
+                    'bg-green-100 text-green-800': complaint.status === 'Resolved'
+                  }"
+                >
+                  {{ complaint.status }}
+                </span>
+              </td>
+              <td class="px-4 py-3 text-sm text-gray-900">{{ complaint.createdAt | date: 'short' }}</td>
+              <td class="px-4 py-3 text-sm">
+                <button
+                  *ngIf="complaint.status === 'Pending'"
+                  (click)="resolveComplaint(complaint.id)"
+                  class="px-3 py-1 bg-green-500 text-white rounded hover:bg-green-600 transition text-xs"
+                >
+                  Çöz
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>

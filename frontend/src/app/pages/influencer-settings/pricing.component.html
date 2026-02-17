@@ -1,0 +1,152 @@
+<div class="min-h-screen bg-gray-50 py-8">
+  <div class="max-w-4xl mx-auto px-4">
+    <!-- Header -->
+    <div class="bg-white rounded-lg shadow-sm p-6 mb-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="settings-container">
+            <div class="page-header">
+              <div class="header-with-back">
+                <button class="btn-back" routerLink="/influencer/settings">
+                  <span class="back-icon">←</span> Geri Dön
+                </button>
+                <div>
+                  <h1 class="text-2xl font-bold text-gray-900">Fiyatlandırma & Uygunluk</h1>
+                  <p class="text-gray-600 mt-1">Fiyatlandırma ve uygunluk takviminizi belirleyin</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <a href="/influencer/settings/social" class="text-blue-600 hover:text-blue-800 font-medium">
+            ← Geri
+          </a>
+          <a href="/influencer/settings/preferences" class="text-blue-600 hover:text-blue-800 font-medium">
+            Tercihler →
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading State -->
+    <div *ngIf="loading" class="bg-white rounded-lg shadow-sm p-8 text-center">
+      <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+      <p class="mt-2 text-gray-600">Yükleniyor...</p>
+    </div>
+
+    <!-- Form -->
+    <div *ngIf="!loading" class="bg-white rounded-lg shadow-sm p-6">
+      <!-- Success/Error Messages -->
+      <div *ngIf="successMessage" class="mb-4 p-4 bg-green-100 border border-green-400 text-green-700 rounded">
+        {{ successMessage }}
+      </div>
+      <div *ngIf="errorMessage" class="mb-4 p-4 bg-red-100 border border-red-400 text-red-700 rounded">
+        {{ errorMessage }}
+      </div>
+
+      <form (ngSubmit)="savePricingSettings()">
+        <!-- Pricing Section -->
+        <div class="mb-8">
+          <h2 class="text-lg font-semibold text-gray-900 mb-4">Fiyatlandırma</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Story Fiyatı (TL)</label>
+              <div class="flex items-center">
+                <span class="text-gray-500 mr-2">₺</span>
+                <input type="number" [(ngModel)]="pricingForm.storyPrice" name="storyPrice" placeholder="0" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+              </div>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Reel Fiyatı (TL)</label>
+              <div class="flex items-center">
+                <span class="text-gray-500 mr-2">₺</span>
+                <input type="number" [(ngModel)]="pricingForm.reelPrice" name="reelPrice" placeholder="0" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+              </div>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Post Fiyatı (TL)</label>
+              <div class="flex items-center">
+                <span class="text-gray-500 mr-2">₺</span>
+                <input type="number" [(ngModel)]="pricingForm.postPrice" name="postPrice" placeholder="0" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+              </div>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Paket Fiyatı (TL)</label>
+              <div class="flex items-center">
+                <span class="text-gray-500 mr-2">₺</span>
+                <input type="number" [(ngModel)]="pricingForm.packagePrice" name="packagePrice" placeholder="0" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Availability Section -->
+        <div class="mb-8">
+          <h2 class="text-lg font-semibold text-gray-900 mb-4">Uygunluk Takvimi</h2>
+          <div class="grid grid-cols-7 gap-2">
+            <div class="text-center">
+              <p class="text-xs text-gray-600 mb-2">Pzt</p>
+              <button type="button" (click)="toggleAvailability('Monday')" [class.bg-green-100]="pricingForm.availability['Monday']" [class.bg-gray-200]="!pricingForm.availability['Monday']" class="w-full aspect-square rounded font-medium text-lg transition">
+                {{ pricingForm.availability['Monday'] ? '✓' : '✗' }}
+              </button>
+            </div>
+            <div class="text-center">
+              <p class="text-xs text-gray-600 mb-2">Sal</p>
+              <button type="button" (click)="toggleAvailability('Tuesday')" [class.bg-green-100]="pricingForm.availability['Tuesday']" [class.bg-gray-200]="!pricingForm.availability['Tuesday']" class="w-full aspect-square rounded font-medium text-lg transition">
+                {{ pricingForm.availability['Tuesday'] ? '✓' : '✗' }}
+              </button>
+            </div>
+            <div class="text-center">
+              <p class="text-xs text-gray-600 mb-2">Çar</p>
+              <button type="button" (click)="toggleAvailability('Wednesday')" [class.bg-green-100]="pricingForm.availability['Wednesday']" [class.bg-gray-200]="!pricingForm.availability['Wednesday']" class="w-full aspect-square rounded font-medium text-lg transition">
+                {{ pricingForm.availability['Wednesday'] ? '✓' : '✗' }}
+              </button>
+            </div>
+            <div class="text-center">
+              <p class="text-xs text-gray-600 mb-2">Per</p>
+              <button type="button" (click)="toggleAvailability('Thursday')" [class.bg-green-100]="pricingForm.availability['Thursday']" [class.bg-gray-200]="!pricingForm.availability['Thursday']" class="w-full aspect-square rounded font-medium text-lg transition">
+                {{ pricingForm.availability['Thursday'] ? '✓' : '✗' }}
+              </button>
+            </div>
+            <div class="text-center">
+              <p class="text-xs text-gray-600 mb-2">Cum</p>
+              <button type="button" (click)="toggleAvailability('Friday')" [class.bg-green-100]="pricingForm.availability['Friday']" [class.bg-gray-200]="!pricingForm.availability['Friday']" class="w-full aspect-square rounded font-medium text-lg transition">
+                {{ pricingForm.availability['Friday'] ? '✓' : '✗' }}
+              </button>
+            </div>
+            <div class="text-center">
+              <p class="text-xs text-gray-600 mb-2">Cmt</p>
+              <button type="button" (click)="toggleAvailability('Saturday')" [class.bg-green-100]="pricingForm.availability['Saturday']" [class.bg-gray-200]="!pricingForm.availability['Saturday']" class="w-full aspect-square rounded font-medium text-lg transition">
+                {{ pricingForm.availability['Saturday'] ? '✓' : '✗' }}
+              </button>
+            </div>
+            <div class="text-center">
+              <p class="text-xs text-gray-600 mb-2">Paz</p>
+              <button type="button" (click)="toggleAvailability('Sunday')" [class.bg-green-100]="pricingForm.availability['Sunday']" [class.bg-gray-200]="!pricingForm.availability['Sunday']" class="w-full aspect-square rounded font-medium text-lg transition">
+                {{ pricingForm.availability['Sunday'] ? '✓' : '✗' }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Submit Button -->
+        <div class="flex gap-4">
+          <button type="submit" [disabled]="loading" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium disabled:opacity-50">
+            {{ loading ? 'Kaydediliyor...' : 'Fiyatlandırmayı Kaydet' }}
+          </button>
+        </div>
+      </form>
+
+      <!-- Navigation -->
+      <div class="flex gap-4 mt-8 pt-6 border-t border-gray-200">
+        <a href="/influencer/settings/social" class="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition font-medium">
+          ← Sosyal Hesaplar
+        </a>
+        <a href="/influencer/settings/preferences" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium">
+          Tercihler →
+        </a>
+      </div>
+    </div>
+  </div>
+</div>

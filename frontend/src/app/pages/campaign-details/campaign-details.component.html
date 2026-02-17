@@ -1,0 +1,313 @@
+<div class="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-gray-50 py-8">
+  <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+    <!-- Back Button -->
+    <button (click)="goBack()" class="mb-6 flex items-center text-blue-600 hover:text-blue-700 font-medium">
+      <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+      </svg>
+      Geri
+    </button>
+
+    <!-- Loading State -->
+    <div *ngIf="loading" class="text-center py-12">
+      <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      <p class="mt-4 text-gray-600">Kampanya detayları yükleniyor...</p>
+    </div>
+
+    <!-- Error State -->
+    <div *ngIf="error && !loading" class="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
+      <p class="text-red-600 font-medium">{{ error }}</p>
+      <button (click)="loadCampaign()" class="mt-4 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700">
+        Tekrar Dene
+      </button>
+    </div>
+
+    <!-- Campaign Details (View Mode) -->
+    <div *ngIf="campaign && !loading" class="space-y-6">
+      <!-- Header Card -->
+      <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        <div class="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-8">
+          <h1 class="text-3xl font-bold text-white mb-2">{{ campaign.title }}</h1>
+          <p class="text-blue-100">{{ campaign.sector }} • {{ campaign.targetCity }}</p>
+        </div>
+
+        <div class="p-6 grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div class="text-center">
+            <p class="text-gray-600 text-sm font-medium mb-1">Toplam Bütçe</p>
+            <p class="text-2xl font-bold text-gray-900">{{ formatCurrency(campaign.totalBudget) }}</p>
+          </div>
+          <div class="text-center">
+            <p class="text-gray-600 text-sm font-medium mb-1">İçerik Türü</p>
+            <p class="text-2xl font-bold text-gray-900">{{ campaign.contentType }}</p>
+          </div>
+          <div class="text-center">
+            <p class="text-gray-600 text-sm font-medium mb-1">Min Takipçi</p>
+            <p class="text-2xl font-bold text-gray-900">{{ campaign.minFollowers | number }}</p>
+          </div>
+          <div class="text-center">
+            <p class="text-gray-600 text-sm font-medium mb-1">Durum</p>
+            <span class="inline-block px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800">
+              {{ campaign.status }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Campaign Details -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Main Content -->
+        <div class="lg:col-span-2 space-y-6">
+          <!-- Description -->
+          <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <h2 class="text-xl font-bold text-gray-900 mb-4">Kampanya Detayları</h2>
+            <div class="space-y-4">
+              <div>
+                <p class="text-sm font-medium text-gray-600 mb-1">Süre</p>
+                <p class="text-gray-900">
+                  {{ campaign.startDate | date: 'dd MMM yyyy' }} - {{ campaign.endDate | date: 'dd MMM yyyy' }}
+                </p>
+              </div>
+              <div>
+                <p class="text-sm font-medium text-gray-600 mb-1">Hedef Şehir</p>
+                <p class="text-gray-900">{{ campaign.targetCity }}</p>
+              </div>
+              <div>
+                <p class="text-sm font-medium text-gray-600 mb-1">Sektör</p>
+                <p class="text-gray-900">{{ campaign.sector }}</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Requirements -->
+          <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <h2 class="text-xl font-bold text-gray-900 mb-4">Gereksinimler</h2>
+            <ul class="space-y-3">
+              <li class="flex items-start">
+                <svg class="w-5 h-5 text-green-600 mr-3 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                  <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                </svg>
+                <span class="text-gray-700">En az {{ campaign.minFollowers | number }} takipçi</span>
+              </li>
+              <li class="flex items-start">
+                <svg class="w-5 h-5 text-green-600 mr-3 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                  <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                </svg>
+                <span class="text-gray-700">{{ campaign.contentType }} içeriği gerekli</span>
+              </li>
+              <li class="flex items-start">
+                <svg class="w-5 h-5 text-green-600 mr-3 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                  <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                </svg>
+                <span class="text-gray-700">{{ campaign.targetCity }} konumunda</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="space-y-6">
+          <!-- Apply Button -->
+          <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <button (click)="applyForCampaign()" class="w-full px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium">
+              Şimdi Başvur
+            </button>
+            <p class="text-xs text-gray-500 text-center mt-3">
+              Başvurarak kampanya şartlarını kabul etmiş olursunuz
+            </p>
+          </div>
+
+          <!-- Campaign Info -->
+          <div class="bg-blue-50 rounded-xl border border-blue-200 p-6">
+            <h3 class="font-semibold text-gray-900 mb-4">Kampanya Bilgisi</h3>
+            <div class="space-y-3 text-sm">
+              <div class="flex justify-between">
+                <span class="text-gray-600">Oluşturuldu</span>
+                <span class="font-medium text-gray-900">{{ campaign.createdAt | date: 'dd MMM yyyy' }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-gray-600">Durum</span>
+                <span class="font-medium text-green-600">Aktif</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Create Campaign Form (Create Mode) -->
+    <div *ngIf="!campaign && !loading && isCreating" class="bg-white rounded-xl shadow-sm border border-gray-100 p-8">
+      <h1 class="text-3xl font-bold text-gray-900 mb-6">Yeni Kampanya Oluştur</h1>
+      <p class="text-gray-600 mb-8">Aşağıdaki bilgileri doldurarak yeni bir kampanya oluşturun ve influencerlara ulaşın</p>
+      
+      <!-- Error Message -->
+      <div *ngIf="error" class="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-800">
+        {{ error }}
+      </div>
+
+      <form (ngSubmit)="createCampaign()" class="space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- Campaign Title -->
+          <div class="md:col-span-2">
+            <label class="block text-sm font-medium text-gray-700 mb-2">Kampanya Başlığı *</label>
+            <input 
+              type="text" 
+              [(ngModel)]="formData.title" 
+              name="title"
+              placeholder="Kampanya başlığını girin" 
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
+              [disabled]="submitting"
+            >
+          </div>
+
+          <!-- Sector -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Sektör *</label>
+            <select 
+              [(ngModel)]="formData.sector" 
+              name="sector"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition bg-white"
+              [disabled]="submitting"
+            >
+              <option value="">Sektör seçin</option>
+              <option value="Moda">Moda</option>
+              <option value="Teknoloji">Teknoloji</option>
+              <option value="Gıda & İçecek">Gıda & İçecek</option>
+              <option value="Seyahat">Seyahat</option>
+              <option value="Güzellik">Güzellik</option>
+              <option value="Spor">Spor</option>
+              <option value="Eğitim">Eğitim</option>
+              <option value="Sağlık">Sağlık</option>
+            </select>
+          </div>
+
+          <!-- Target City -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Hedef Şehir *</label>
+            <input 
+              type="text" 
+              [(ngModel)]="formData.targetCity" 
+              name="targetCity"
+              placeholder="Hedef şehri girin" 
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
+              [disabled]="submitting"
+            >
+          </div>
+
+          <!-- Total Budget -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Toplam Bütçe (₺) *</label>
+            <input 
+              type="number" 
+              [(ngModel)]="formData.totalBudget" 
+              name="totalBudget"
+              placeholder="Bütçeyi girin" 
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
+              [disabled]="submitting"
+              min="0"
+            >
+          </div>
+
+          <!-- Content Type -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">İçerik Türü *</label>
+            <select 
+              [(ngModel)]="formData.contentType" 
+              name="contentType"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition bg-white"
+              [disabled]="submitting"
+            >
+              <option [value]="">İçerik türü seçin</option>
+              <option [value]="0">Post</option>
+              <option [value]="1">Story</option>
+              <option [value]="2">Reel</option>
+              <option [value]="3">Video</option>
+            </select>
+          </div>
+
+          <!-- Min Followers -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Minimum Takipçi</label>
+            <input 
+              type="number" 
+              [(ngModel)]="formData.minFollowers" 
+              name="minFollowers"
+              placeholder="Minimum takipçi sayısını girin" 
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
+              [disabled]="submitting"
+              min="0"
+            >
+          </div>
+
+          <!-- Start Date -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Başlangıç Tarihi *</label>
+            <input 
+              type="date" 
+              [(ngModel)]="formData.startDate" 
+              name="startDate"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
+              [disabled]="submitting"
+            >
+          </div>
+
+          <!-- End Date -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Bitiş Tarihi *</label>
+            <input 
+              type="date" 
+              [(ngModel)]="formData.endDate" 
+              name="endDate"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
+              [disabled]="submitting"
+            >
+          </div>
+
+          <!-- City Filter -->
+          <div class="md:col-span-2">
+            <label class="block text-sm font-medium text-gray-700 mb-2">Şehir Filtresi</label>
+            <input 
+              type="text" 
+              [(ngModel)]="formData.cityFilter" 
+              name="cityFilter"
+              placeholder="Virgülle ayrılmış şehirler (opsiyonel)" 
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
+              [disabled]="submitting"
+            >
+          </div>
+
+          <!-- Caption Template -->
+          <div class="md:col-span-2">
+            <label class="block text-sm font-medium text-gray-700 mb-2">Başlık Şablonu</label>
+            <textarea 
+              [(ngModel)]="formData.captionTemplate" 
+              name="captionTemplate"
+              placeholder="İçerik başlığı için şablon (opsiyonel)" 
+              rows="3"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
+              [disabled]="submitting"
+            ></textarea>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex gap-4 mt-8">
+          <button 
+            type="button"
+            (click)="goBack()" 
+            class="px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition font-medium"
+            [disabled]="submitting"
+          >
+            İptal
+          </button>
+          <button 
+            type="submit"
+            class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+            [disabled]="submitting"
+          >
+            {{ submitting ? 'Oluşturuluyor...' : 'Kampanya Oluştur' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,165 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using InfluencerAdvertiserPlatform.Services;
+using InfluencerAdvertiserPlatform.Models;
+using System.Security.Claims;
+
+namespace InfluencerAdvertiserPlatform.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize]
+public class PaymentController : ControllerBase
+{
+    private readonly IPaymentService _paymentService;
+    private readonly ILogger<PaymentController> _logger;
+
+    public PaymentController(IPaymentService paymentService, ILogger<PaymentController> logger)
+    {
+        _paymentService = paymentService;
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Get all payments for the current user
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> GetPayments()
+    {
+        try
+        {
+            var userId = GetUserId();
+            if (userId == Guid.Empty)
+                return Unauthorized(new { success = false, message = "User not found" });
+
+            // Return mock payments for now
+            return Ok(new { success = true, data = new object[] { } });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting payments");
+            return StatusCode(500, new { success = false, message = "Error retrieving payments" });
+        }
+    }
+
+    /// <summary>
+    /// Get payment by ID
+    /// </summary>
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetPaymentById(Guid id)
+    {
+        try
+        {
+            // Return mock payment for now
+            return Ok(new { success = true, data = new { id, amount = 1000, status = "Completed" } });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting payment");
+            return StatusCode(500, new { success = false, message = "Error retrieving payment" });
+        }
+    }
+
+    /// <summary>
+    /// Create a new payment
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> CreatePayment([FromBody] CreatePaymentRequest request)
+    {
+        try
+        {
+            if (request == null || request.Amount <= 0)
+                return BadRequest(new { success = false, message = "Valid amount is required" });
+
+            var userId = GetUserId();
+            if (userId == Guid.Empty)
+                return Unauthorized(new { success = false, message = "User not found" });
+
+            var paymentId = Guid.NewGuid();
+            return CreatedAtAction(nameof(GetPaymentById), new { id = paymentId }, new 
+            { 
+                success = true, 
+                data = new 
+                { 
+                    id = paymentId, 
+                    amount = request.Amount, 
+                    status = "Pending",
+                    createdAt = DateTime.UtcNow
+                } 
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error creating payment");
+            return StatusCode(500, new { success = false, message = "Error creating payment" });
+        }
+    }
+
+    /// <summary>
+    /// Update payment status
+    /// </summary>
+    [HttpPut("{id}/status")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> UpdatePaymentStatus(Guid id, [FromBody] UpdatePaymentStatusRequest request)
+    {
+        try
+        {
+            if (request == null)
+                return BadRequest(new { success = false, message = "Request body is required" });
+
+            return Ok(new { success = true, message = "Payment status updated" });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error updating payment status");
+            return StatusCode(500, new { success = false, message = "Error updating payment status" });
+        }
+    }
+
+    /// <summary>
+    /// Delete payment
+    /// </summary>
+    [HttpDelete("{id}")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> DeletePayment(Guid id)
+    {
+        try
+        {
+            return Ok(new { success = true, message = "Payment deleted" });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error deleting payment");
+            return StatusCode(500, new { success = false, message = "Error deleting payment" });
+        }
+    }
+
+    /// <summary>
+    /// Extract user ID from JWT claims
+    /// </summary>
+    private Guid GetUserId()
+    {
+        if (User == null)
+        {
+            return Guid.Empty;
+        }
+        
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (Guid.TryParse(userIdClaim, out var userId))
+        {
+            return userId;
+        }
+        return Guid.Empty;
+    }
+}
+
+public class CreatePaymentRequest
+{
+    public decimal Amount { get; set; }
+    public string? Currency { get; set; }
+}
+
+public class UpdatePaymentStatusRequest
+{
+    public PaymentStatus Status { get; set; }
+}

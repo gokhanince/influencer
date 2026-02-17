@@ -1,0 +1,434 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using InfluencerAdvertiserPlatform.Data;
+using InfluencerAdvertiserPlatform.Models;
+using System.Security.Claims;
+
+namespace InfluencerAdvertiserPlatform.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize(Roles = "Admin")]
+public class SimpleAdminController : ControllerBase
+{
+    private readonly ApplicationDbContext _context;
+    private readonly ILogger<SimpleAdminController> _logger;
+
+    public SimpleAdminController(ApplicationDbContext context, ILogger<SimpleAdminController> logger)
+    {
+        _context = context;
+        _logger = logger;
+    }
+
+    private Guid GetUserId()
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
+        return userIdClaim != null ? Guid.Parse(userIdClaim.Value) : Guid.Empty;
+    }
+
+    /// <summary>
+    /// Get all users
+    /// </summary>
+    [HttpGet("users")]
+    public async Task<IActionResult> GetAllUsers([FromQuery] string? query = null)
+    {
+        try
+        {
+            var users = await _context.Users
+                .Include(u => u.InfluencerProfile)
+                .Include(u => u.CompanyProfile)
+                .OrderByDescending(u => u.CreatedAt)
+                .ToListAsync();
+
+            if (!string.IsNullOrWhiteSpace(query))
+            {
+                var lowerQuery = query.ToLower();
+                users = users.Where(u =>
+                    u.Email.ToLower().Contains(lowerQuery) ||
+                    u.Id.ToString().ToLower().Contains(lowerQuery) ||
+                    (u.InfluencerProfile?.Username?.ToLower().Contains(lowerQuery) ?? false) ||
+                    (u.CompanyProfile?.CompanyName?.ToLower().Contains(lowerQuery) ?? false)
+                ).ToList();
+            }
+
+            return Ok(new
+            {
+                users = users.Select(u => new
+                {
+                    id = u.Id,
+                    email = u.Email,
+                    role = u.Role.ToString(),
+                    status = u.Status.ToString(),
+                    createdAt = u.CreatedAt,
+                    fullName = u.InfluencerProfile?.Username ?? u.CompanyProfile?.CompanyName ?? "N/A"
+                }).ToList()
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting all users");
+            return StatusCode(500, new { message = "Internal server error" });
+        }
+    }
+
+    /// <summary>
+    /// Get analytics data
+    /// </summary>
+    [HttpGet("analytics")]
+    public async Task<IActionResult> GetAnalytics()
+    {
+        try
+        {
+            var totalUsers = await _context.Users.CountAsync();
+            var totalCampaigns = await _context.Campaigns.CountAsync();
+            var totalApplications = await _context.CampaignApplications.CountAsync();
+            var totalPayments = await _context.Payments.CountAsync();
+            
+            var activeCampaigns = await _context.Campaigns.CountAsync(c => c.Status == CampaignStatus.Active);
+            var completedCampaigns = await _context.Campaigns.CountAsync(c => c.Status == CampaignStatus.Completed);
+            
+            var totalInfluencers = await _context.Users.CountAsync(u => u.Role == UserRole.Influencer);
+            var totalCompanies = await _context.Users.CountAsync(u => u.Role == UserRole.Company);
+            
+            var bannedUsers = await _context.Users.CountAsync(u => u.Status == UserStatus.Banned);
+            
+            var totalBudget = await _context.Campaigns.SumAsync(c => c.TotalBudget);
+            var totalPaid = await _context.Payments.Where(p => p.Status == PaymentStatus.Completed).SumAsync(p => p.Amount);
+
+            return Ok(new {
+                overview = new {
+                    totalUsers,
+                    totalCampaigns,
+                    totalApplications,
+                    totalPayments,
+                    activeCampaigns,
+                    completedCampaigns,
+                    totalInfluencers,
+                    totalCompanies,
+                    bannedUsers,
+                    totalBudget,
+                    totalPaid
+                },
+                charts = new {
+                    monthlyCampaigns = new object[0],
+                    monthlyUsers = new object[0]
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting analytics data");
+            return StatusCode(500, new { message = "Internal server error" });
+        }
+    }
+
+    /// <summary>
+    /// Get complaints data
+    /// </summary>
+    [HttpGet("complaints")]
+    public async Task<IActionResult> GetComplaints([FromQuery] int skip = 0, [FromQuery] int take = 50)
+    {
+        try
+        {
+            if (skip < 0 || take <= 0 || take > 100)
+            {
+                return BadRequest(new { message = "Invalid skip or take parameters" });
+            }
+
+            // Return mock complaints data
+            var complaints = new List<object>
+            {
+                new {
+                    id = Guid.NewGuid(),
+                    type = "Campaign Violation",
+                    description = "Influencer posted inappropriate content",
+                    status = "Pending",
+                    reporterId = Guid.NewGuid(),
+                    reportedUserId = Guid.NewGuid(),
+                    campaignId = Guid.NewGuid(),
+                    createdAt = DateTime.UtcNow.AddDays(-2),
+                    updatedAt = DateTime.UtcNow.AddDays(-1)
+                },
+                new {
+                    id = Guid.NewGuid(),
+                    type = "Payment Issue",
+                    description = "Company not releasing payment",
+                    status = "Resolved",
+                    reporterId = Guid.NewGuid(),
+                    reportedUserId = Guid.NewGuid(),
+                    campaignId = Guid.NewGuid(),
+                    createdAt = DateTime.UtcNow.AddDays(-5),
+                    updatedAt = DateTime.UtcNow.AddDays(-3)
+                }
+            };
+
+            return Ok(new {
+                complaints = complaints.Skip(skip).Take(take),
+                total = complaints.Count
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting complaints data");
+            return StatusCode(500, new { message = "Internal server error" });
+        }
+    }
+
+    /// <summary>
+    /// Create new user
+    /// </summary>
+    [HttpPost("users")]
+    public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest request)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
+            {
+                return BadRequest(new { message = "Email and password are required" });
+            }
+
+            // Check if user already exists
+            var existingUser = await _context.Users.FirstOrDefaultAsync(u => u.Email == request.Email);
+            if (existingUser != null)
+            {
+                return BadRequest(new { message = "User with this email already exists" });
+            }
+
+            // Create new user
+            var newUser = new User
+            {
+                Id = Guid.NewGuid(),
+                Email = request.Email,
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
+                Role = request.Role,
+                Status = UserStatus.Active,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            };
+
+            _context.Users.Add(newUser);
+
+            // Create profile based on role
+            if (request.Role == UserRole.Influencer)
+            {
+                var influencerProfile = new InfluencerProfile
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = newUser.Id,
+                    Platform = Platform.Instagram,
+                    Username = request.Username ?? "",
+                    FollowerCount = 0,
+                    AvgViews = 0,
+                    EngagementRate = 0,
+                    City = "",
+                    Niche = "",
+                    Score = 0,
+                    IsBlacklisted = false,
+                    CreatedAt = DateTime.UtcNow
+                };
+                _context.InfluencerProfiles.Add(influencerProfile);
+            }
+            else if (request.Role == UserRole.Company)
+            {
+                var companyProfile = new CompanyProfile
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = newUser.Id,
+                    CompanyName = request.CompanyName ?? "",
+                    Sector = "",
+                    City = "",
+                    Balance = 0,
+                    CreatedAt = DateTime.UtcNow
+                };
+                _context.CompanyProfiles.Add(companyProfile);
+            }
+
+            await _context.SaveChangesAsync();
+
+            return Ok(new { 
+                success = true, 
+                message = "User created successfully",
+                user = new {
+                    id = newUser.Id,
+                    email = newUser.Email,
+                    role = newUser.Role.ToString(),
+                    status = newUser.Status.ToString(),
+                    createdAt = newUser.CreatedAt
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error creating user");
+            return StatusCode(500, new { message = "Internal server error" });
+        }
+    }
+
+    /// <summary>
+    /// Create new campaign
+    /// </summary>
+    [HttpPost("campaigns")]
+    public async Task<IActionResult> CreateCampaign([FromBody] CreateCampaignRequest request)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(request.Title) || string.IsNullOrWhiteSpace(request.CompanyId))
+            {
+                return BadRequest(new { message = "Title and Company ID are required" });
+            }
+
+            var company = await _context.Users.FirstOrDefaultAsync(u => u.Id == Guid.Parse(request.CompanyId) && u.Role == UserRole.Company);
+            if (company == null)
+            {
+                return BadRequest(new { message = "Company not found" });
+            }
+
+            var newCampaign = new Campaign
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = Guid.Parse(request.CompanyId),
+                Title = request.Title,
+                Description = request.Description ?? "",
+                TargetCity = request.TargetCity ?? "",
+                Sector = request.Sector ?? "",
+                TotalBudget = request.TotalBudget,
+                ContentType = request.ContentType,
+                StartDate = request.StartDate,
+                EndDate = request.EndDate,
+                MinFollowers = request.MinFollowers,
+                CityFilter = request.CityFilter ?? "",
+                MandatoryTags = request.MandatoryTags ?? new string[0],
+                CaptionTemplate = request.CaptionTemplate,
+                Status = CampaignStatus.Pending,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            };
+
+            _context.Campaigns.Add(newCampaign);
+            await _context.SaveChangesAsync();
+
+            return Ok(new { 
+                success = true, 
+                message = "Campaign created successfully",
+                campaign = new {
+                    id = newCampaign.Id,
+                    title = newCampaign.Title,
+                    companyName = company.CompanyProfile?.CompanyName ?? "Unknown",
+                    totalBudget = newCampaign.TotalBudget,
+                    status = newCampaign.Status.ToString(),
+                    startDate = newCampaign.StartDate,
+                    endDate = newCampaign.EndDate,
+                    createdAt = newCampaign.CreatedAt
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error creating campaign");
+            return StatusCode(500, new { message = "Internal server error" });
+        }
+    }
+
+    /// <summary>
+    /// Get all campaigns
+    /// </summary>
+    [HttpGet("campaigns")]
+    public async Task<IActionResult> GetAllCampaigns()
+    {
+        try
+        {
+            var campaigns = await _context.Campaigns
+                .Include(c => c.Company)
+                .ThenInclude(c => c.CompanyProfile)
+                .OrderByDescending(c => c.CreatedAt)
+                .ToListAsync();
+
+            return Ok(new
+            {
+                campaigns = campaigns.Select(c => new
+                {
+                    id = c.Id,
+                    title = c.Title,
+                    companyName = c.Company?.CompanyProfile?.CompanyName ?? "Unknown",
+                    totalBudget = c.TotalBudget,
+                    status = c.Status.ToString(),
+                    startDate = c.StartDate,
+                    endDate = c.EndDate,
+                    createdAt = c.CreatedAt
+                }).ToList()
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting all campaigns");
+            return StatusCode(500, new { message = "Internal server error" });
+        }
+    }
+
+    /// <summary>
+    /// Ban a user
+    /// </summary>
+    [HttpPut("users/{userId}/ban")]
+    public async Task<IActionResult> BanUser(Guid userId)
+    {
+        try
+        {
+            var user = await _context.Users.FindAsync(userId);
+            if (user == null)
+            {
+                return BadRequest(new { message = "User not found" });
+            }
+
+            if (user.Status == UserStatus.Banned)
+            {
+                return BadRequest(new { message = "User is already banned" });
+            }
+
+            user.Status = UserStatus.Banned;
+            user.UpdatedAt = DateTime.UtcNow;
+            
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = "User banned successfully" });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error banning user");
+            return StatusCode(500, new { message = "Internal server error" });
+        }
+    }
+
+    /// <summary>
+    /// Unban a user
+    /// </summary>
+    [HttpPut("users/{userId}/unban")]
+    public async Task<IActionResult> UnbanUser(Guid userId)
+    {
+        try
+        {
+            var user = await _context.Users.FindAsync(userId);
+            if (user == null)
+            {
+                return BadRequest(new { message = "User not found" });
+            }
+
+            if (user.Status != UserStatus.Banned)
+            {
+                return BadRequest(new { message = "User is not banned" });
+            }
+
+            user.Status = UserStatus.Active;
+            user.UpdatedAt = DateTime.UtcNow;
+            
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = "User unbanned successfully" });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error unbanning user");
+            return StatusCode(500, new { message = "Internal server error" });
+        }
+    }
+}

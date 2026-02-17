@@ -1,0 +1,178 @@
+<div class="company-security">
+  <div class="page-header">
+    <div class="header-with-back">
+      <button class="btn-back" routerLink="/company/settings">
+        <span class="back-icon">←</span> Geri Dön
+      </button>
+      <div>
+        <h2>🔒 Güvenlik</h2>
+        <p>Hesap güvenliğinizi yönetin</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="content-card" *ngIf="!loading; else loadingTemplate">
+    <!-- Password Change Section -->
+    <div class="security-section">
+      <h3>Şifre Değiştir</h3>
+      <form (ngSubmit)="changePassword()" class="password-form">
+        <!-- Current Password -->
+        <div class="form-group">
+          <label for="currentPassword">Mevcut Şifre *</label>
+          <input
+            type="password"
+            id="currentPassword"
+            name="currentPassword"
+            [(ngModel)]="passwordForm.currentPassword"
+            required
+            class="form-control"
+            placeholder="Mevcut şifrenizi girin"
+          />
+        </div>
+
+        <!-- New Password -->
+        <div class="form-group">
+          <label for="newPassword">Yeni Şifre *</label>
+          <input
+            type="password"
+            id="newPassword"
+            name="newPassword"
+            [(ngModel)]="passwordForm.newPassword"
+            required
+            class="form-control"
+            placeholder="Yeni şifrenizi girin"
+          />
+          <div class="password-strength" *ngIf="passwordForm.newPassword">
+            <div class="strength-bar">
+              <div 
+                class="strength-fill" 
+                [style.background-color]="getPasswordStrength(passwordForm.newPassword).color"
+                [style.width.%]="(getPasswordStrength(passwordForm.newPassword).strength === 'Zayıf' ? 33 : getPasswordStrength(passwordForm.newPassword).strength === 'Orta' ? 66 : 100)"
+              ></div>
+            </div>
+            <span class="strength-text" [style.color]="getPasswordStrength(passwordForm.newPassword).color">
+              Şifre gücü: {{ getPasswordStrength(passwordForm.newPassword).strength }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Confirm Password -->
+        <div class="form-group">
+          <label for="confirmPassword">Yeni Şifre (Tekrar) *</label>
+          <input
+            type="password"
+            id="confirmPassword"
+            name="confirmPassword"
+            [(ngModel)]="passwordForm.confirmPassword"
+            required
+            class="form-control"
+            placeholder="Yeni şifrenizi tekrar girin"
+          />
+        </div>
+
+        <!-- Password Requirements -->
+        <div class="password-requirements">
+          <div class="requirement" [class.valid]="passwordForm.newPassword.length >= 8">
+            <span class="requirement-icon">✓</span>
+            En az 8 karakter
+          </div>
+          <div class="requirement" [class.valid]="hasLowerCaseAndUpperCase(passwordForm.newPassword)">
+            <span class="requirement-icon">✓</span>
+            Hem büyük hem küçük harf
+          </div>
+          <div class="requirement" [class.valid]="hasNumber(passwordForm.newPassword)">
+            <span class="requirement-icon">✓</span>
+            En az bir rakam
+          </div>
+          <div class="requirement" [class.valid]="hasSpecialChar(passwordForm.newPassword)">
+            <span class="requirement-icon">✓</span>
+            En az bir özel karakter
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" (click)="resetPasswordForm()">
+            İptal
+          </button>
+          <button type="submit" class="btn btn-primary" [disabled]="loading || !passwordForm.currentPassword || !passwordForm.newPassword || !passwordForm.confirmPassword">
+            <span *ngIf="loading">Değiştiriliyor...</span>
+            <span *ngIf="!loading">Şifreyi Değiştir</span>
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Two-Factor Authentication Section -->
+    <div class="security-section">
+      <h3>İki Faktörlü Kimlik Doğrulama</h3>
+      <div class="two-factor-section">
+        <div class="two-factor-info">
+          <div class="two-factor-icon">🔐</div>
+          <div class="two-factor-details">
+            <h4>Ekstra Güvenlik Katmanı</h4>
+            <p>İki faktörlü kimlik doğrulama, hesabınıza giriş yaparken ek bir güvenlik katmanı sağlar. Şifrenizi bilseler bile, hesabınıza erişemeyecekler.</p>
+          </div>
+        </div>
+        <div class="two-factor-toggle">
+          <label class="toggle-label">
+            <input
+              type="checkbox"
+              [(ngModel)]="twoFactorEnabled"
+              (change)="toggleTwoFactor()"
+              class="toggle-input"
+            />
+            <span class="toggle-slider"></span>
+            <span class="toggle-text">
+              {{ twoFactorEnabled ? 'Etkin' : 'Devre Dışı' }}
+            </span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Security Tips Section -->
+    <div class="security-section">
+      <h3>Güvenlik İpuçları</h3>
+      <div class="security-tips">
+        <div class="tip-item">
+          <div class="tip-icon">💡</div>
+          <div class="tip-content">
+            <h4>Güçlü Şifre Kullanın</h4>
+            <p>Benzersiz ve tahmin edilmesi zor şifreler kullanın. Şifrenizi düzenli olarak değiştirin.</p>
+          </div>
+        </div>
+        <div class="tip-item">
+          <div class="tip-icon">🔒</div>
+          <div class="tip-content">
+            <h4>Şifrenizi Paylaşmayın</h4>
+            <p>Şifrenizi kimseyle paylaşmayın ve herkesin görebileceği yerlere yazmayın.</p>
+          </div>
+        </div>
+        <div class="tip-item">
+          <div class="tip-icon">📱</div>
+          <div class="tip-content">
+            <h4>Güvenli Bağlantı Kullanın</h4>
+            <p>Hesabınıza sadece güvenli ağlardan erişin ve her zaman HTTPS kullandığınızdan emin olun.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Messages -->
+    <div class="alert alert-success" *ngIf="successMessage">
+      {{ successMessage }}
+    </div>
+    <div class="alert alert-error" *ngIf="errorMessage">
+      {{ errorMessage }}
+    </div>
+  </div>
+
+  <!-- Loading Template -->
+  <ng-template #loadingTemplate>
+    <div class="loading-spinner">
+      <div class="spinner"></div>
+      <p>Güvenlik ayarları yükleniyor...</p>
+    </div>
+  </ng-template>
+</div>

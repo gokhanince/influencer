@@ -1,0 +1,21 @@
+// Basic layout styles
+:host {
+  display: block;
+}
+
+.max-w-7xl {
+  max-width: 80rem;
+}
+
+.mx-auto {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.px-4 {
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+// These are Tailwind-like utility classes that are likely used in the project
+// If not globally available, they should be added here or in global styles.

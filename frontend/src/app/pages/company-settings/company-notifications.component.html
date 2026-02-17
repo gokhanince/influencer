@@ -1,0 +1,190 @@
+<div class="company-notifications">
+  <div class="page-header">
+    <div class="header-with-back">
+      <button class="btn-back" routerLink="/company/settings">
+        <span class="back-icon">←</span> Geri Dön
+      </button>
+      <div>
+        <h2>🔔 Bildirimler</h2>
+        <p>Bildirim tercihlerinizi yönetin</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="content-card" *ngIf="!loading; else loadingTemplate">
+    <form (ngSubmit)="updateNotificationPreferences()" class="notifications-form">
+      <!-- Campaign Notifications -->
+      <div class="notification-section">
+        <h3>Kampanya Bildirimleri</h3>
+        <div class="notification-items">
+          <div class="notification-item">
+            <label class="toggle-label">
+              <input
+                type="checkbox"
+                name="campaignApproved"
+                [(ngModel)]="notificationPreferences.campaignApproved"
+                class="toggle-input"
+              />
+              <span class="toggle-slider"></span>
+              <div class="toggle-content">
+                <div class="toggle-title">Kampanya Onayı</div>
+                <div class="toggle-description">Kampanyanız onaylandığında bildirim alın</div>
+              </div>
+            </label>
+          </div>
+
+          <div class="notification-item">
+            <label class="toggle-label">
+              <input
+                type="checkbox"
+                name="influencerApplied"
+                [(ngModel)]="notificationPreferences.influencerApplied"
+                class="toggle-input"
+              />
+              <span class="toggle-slider"></span>
+              <div class="toggle-content">
+                <div class="toggle-title">Influencer Başvurusu</div>
+                <div class="toggle-description">Kampanyanıza influencer başvuru yaptığında bildirim alın</div>
+              </div>
+            </label>
+          </div>
+
+          <div class="notification-item">
+            <label class="toggle-label">
+              <input
+                type="checkbox"
+                name="contentSubmitted"
+                [(ngModel)]="notificationPreferences.contentSubmitted"
+                class="toggle-input"
+              />
+              <span class="toggle-slider"></span>
+              <div class="toggle-content">
+                <div class="toggle-title">İçerik Teslimi</div>
+                <div class="toggle-description">Influencer içerik teslim ettiğinde bildirim alın</div>
+              </div>
+            </label>
+          </div>
+
+          <div class="notification-item">
+            <label class="toggle-label">
+              <input
+                type="checkbox"
+                name="campaignExpired"
+                [(ngModel)]="notificationPreferences.campaignExpired"
+                class="toggle-input"
+              />
+              <span class="toggle-slider"></span>
+              <div class="toggle-content">
+                <div class="toggle-title">Kampanya Süresi Doldu</div>
+                <div class="toggle-description">Kampanya süresi dolduğunda bildirim alın</div>
+              </div>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Payment Notifications -->
+      <div class="notification-section">
+        <h3>Ödeme Bildirimleri</h3>
+        <div class="notification-items">
+          <div class="notification-item">
+            <label class="toggle-label">
+              <input
+                type="checkbox"
+                name="paymentCompleted"
+                [(ngModel)]="notificationPreferences.paymentCompleted"
+                class="toggle-input"
+              />
+              <span class="toggle-slider"></span>
+              <div class="toggle-content">
+                <div class="toggle-title">Ödeme Tamamlandı</div>
+                <div class="toggle-description">Ödeme işleminiz tamamlandığında bildirim alın</div>
+              </div>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Marketing Notifications -->
+      <div class="notification-section">
+        <h3>Pazarlama Bildirimleri</h3>
+        <div class="notification-items">
+          <div class="notification-item">
+            <label class="toggle-label">
+              <input
+                type="checkbox"
+                name="newInfluencerMatch"
+                [(ngModel)]="notificationPreferences.newInfluencerMatch"
+                class="toggle-input"
+              />
+              <span class="toggle-slider"></span>
+              <div class="toggle-content">
+                <div class="toggle-title">Yeni Influencer Eşleşmesi</div>
+                <div class="toggle-description">Kampanyanıza uygun yeni influencer bulunduğunda bildirim alın</div>
+              </div>
+            </label>
+          </div>
+
+          <div class="notification-item">
+            <label class="toggle-label">
+              <input
+                type="checkbox"
+                name="weeklyReports"
+                [(ngModel)]="notificationPreferences.weeklyReports"
+                class="toggle-input"
+              />
+              <span class="toggle-slider"></span>
+              <div class="toggle-content">
+                <div class="toggle-title">Haftalık Raporlar</div>
+                <div class="toggle-description">Haftalık performans raporlarını alın</div>
+              </div>
+            </label>
+          </div>
+
+          <div class="notification-item">
+            <label class="toggle-label">
+              <input
+                type="checkbox"
+                name="marketingEmails"
+                [(ngModel)]="notificationPreferences.marketingEmails"
+                class="toggle-input"
+              />
+              <span class="toggle-slider"></span>
+              <div class="toggle-content">
+                <div class="toggle-title">Pazarlama E-postaları</div>
+                <div class="toggle-description">Yeni özellikler ve kampanyalar hakkında bilgi alın</div>
+              </div>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Messages -->
+      <div class="alert alert-success" *ngIf="successMessage">
+        {{ successMessage }}
+      </div>
+      <div class="alert alert-error" *ngIf="errorMessage">
+        {{ errorMessage }}
+      </div>
+
+      <!-- Actions -->
+      <div class="form-actions">
+        <button type="button" class="btn btn-secondary" (click)="resetToDefaults()">
+          Varsayılana Sıfırla
+        </button>
+        <button type="submit" class="btn btn-primary" [disabled]="loading">
+          <span *ngIf="loading">Kaydediliyor...</span>
+          <span *ngIf="!loading">Kaydet</span>
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Loading Template -->
+  <ng-template #loadingTemplate>
+    <div class="loading-spinner">
+      <div class="spinner"></div>
+      <p>Bildirim tercihleri yükleniyor...</p>
+    </div>
+  </ng-template>
+</div>

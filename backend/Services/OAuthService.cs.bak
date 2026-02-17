@@ -1,0 +1,328 @@
+using System.Text.Json;
+using Microsoft.Extensions.Configuration;
+using InfluencerAdvertiserPlatform.Models;
+using InfluencerAdvertiserPlatform.Data;
+
+namespace InfluencerAdvertiserPlatform.Services;
+
+public class OAuthService : IOAuthService
+{
+    private readonly IConfiguration _configuration;
+    private readonly ApplicationDbContext _context;
+    private readonly ILogger<OAuthService> _logger;
+    private readonly HttpClient _httpClient;
+
+    public OAuthService(IConfiguration configuration, ApplicationDbContext context, ILogger<OAuthService> logger)
+    {
+        _configuration = configuration;
+        _context = context;
+        _logger = logger;
+        _httpClient = new HttpClient();
+    }
+
+    public async Task<string> GetAuthorizationUrlAsync(SocialPlatform platform, string redirectUri)
+    {
+        var clientId = GetClientId(platform);
+        var scopes = GetScopes(platform);
+        var authUrl = GetAuthBaseUrl(platform);
+
+        return platform switch
+        {
+            SocialPlatform.Instagram => $"{authUrl}?client_id={clientId}&redirect_uri={Uri.EscapeDataString(redirectUri)}&scope={Uri.EscapeDataString(scopes)}&response_type=code",
+            SocialPlatform.TikTok => $"{authUrl}?client_key={clientId}&redirect_uri={Uri.EscapeDataString(redirectUri)}&scope={scopes}&response_type=code",
+            SocialPlatform.YouTube => $"{authUrl}?client_id={clientId}&redirect_uri={Uri.EscapeDataString(redirectUri)}&scope={Uri.EscapeDataString(scopes)}&response_type=code&access_type=offline",
+            _ => throw new NotSupportedException($"Platform {platform} is not supported")
+        };
+    }
+
+    public async Task<SocialAccount?> ExchangeCodeForTokenAsync(SocialPlatform platform, string code, string redirectUri)
+    {
+        try
+        {
+            var tokenUrl = GetTokenUrl(platform);
+            var clientId = GetClientId(platform);
+            var clientSecret = GetClientSecret(platform);
+
+            var formData = new Dictionary<string, string>
+            {
+                { "client_id", clientId },
+                { "client_secret", clientSecret },
+                { "code", code },
+                { "redirect_uri", redirectUri },
+                { "grant_type", "authorization_code" }
+            };
+
+            var response = await _httpClient.PostAsync(tokenUrl, new FormUrlEncodedContent(formData));
+            var responseContent = await response.Content.ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogError($"Token exchange failed for {platform}: {responseContent}");
+                return null;
+            }
+
+            var tokenData = JsonSerializer.Deserialize<Dictionary<string, object>>(responseContent);
+            
+            if (tokenData == null || !tokenData.ContainsKey("access_token"))
+            {
+                _logger.LogError($"Invalid token response for {platform}");
+                return null;
+            }
+
+            var accessToken = tokenData["access_token"].ToString();
+            var refreshToken = tokenData.ContainsKey("refresh_token") ? tokenData["refresh_token"].ToString() : "";
+            var expiresIn = tokenData.ContainsKey("expires_in") ? Convert.ToInt32(tokenData["expires_in"]) : 3600;
+
+            // Get user info
+            var userInfo = await GetUserInfoAsync(platform, accessToken);
+            if (userInfo == null)
+            {
+                _logger.LogError($"Failed to get user info for {platform}");
+                return null;
+            }
+
+            // Create social account
+            var socialAccount = new SocialAccount
+            {
+                Id = Guid.NewGuid(),
+                Platform = platform,
+                PlatformUserId = userInfo.PlatformUserId,
+                Username = userInfo.Username,
+                AccessToken = accessToken,
+                RefreshToken = refreshToken,
+                TokenExpiresAt = DateTime.UtcNow.AddSeconds(expiresIn),
+                ProfileImageUrl = userInfo.ProfileImageUrl,
+                FollowersCount = userInfo.FollowersCount,
+                AverageViews = userInfo.AverageViews,
+                EngagementRate = userInfo.EngagementRate,
+                ConnectedAt = DateTime.UtcNow,
+                LastSyncAt = DateTime.UtcNow,
+                IsActive = true
+            };
+
+            return socialAccount;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Error exchanging code for token for {platform}");
+            return null;
+        }
+    }
+
+    public async Task<SocialAccount?> RefreshTokenAsync(SocialAccount socialAccount)
+    {
+        try
+        {
+            var tokenUrl = GetTokenUrl(socialAccount.Platform);
+            var clientId = GetClientId(socialAccount.Platform);
+            var clientSecret = GetClientSecret(socialAccount.Platform);
+
+            var formData = new Dictionary<string, string>
+            {
+                { "client_id", clientId },
+                { "client_secret", clientSecret },
+                { "refresh_token", socialAccount.RefreshToken },
+                { "grant_type", "refresh_token" }
+            };
+
+            var response = await _httpClient.PostAsync(tokenUrl, new FormUrlEncodedContent(formData));
+            var responseContent = await response.Content.ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogError($"Token refresh failed for {socialAccount.Platform}: {responseContent}");
+                return null;
+            }
+
+            var tokenData = JsonSerializer.Deserialize<Dictionary<string, object>>(responseContent);
+            if (tokenData == null || !tokenData.ContainsKey("access_token"))
+            {
+                return null;
+            }
+
+            socialAccount.AccessToken = tokenData["access_token"].ToString();
+            if (tokenData.ContainsKey("refresh_token"))
+            {
+                socialAccount.RefreshToken = tokenData["refresh_token"].ToString();
+            }
+            
+            var expiresIn = tokenData.ContainsKey("expires_in") ? Convert.ToInt32(tokenData["expires_in"]) : 3600;
+            socialAccount.TokenExpiresAt = DateTime.UtcNow.AddSeconds(expiresIn);
+            socialAccount.UpdatedAt = DateTime.UtcNow;
+
+            return socialAccount;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Error refreshing token for {socialAccount.Platform}");
+            return null;
+        }
+    }
+
+    public async Task<bool> ValidateTokenAsync(SocialAccount socialAccount)
+    {
+        try
+        {
+            if (socialAccount.TokenExpiresAt <= DateTime.UtcNow)
+            {
+                var refreshed = await RefreshTokenAsync(socialAccount);
+                if (refreshed == null)
+                {
+                    return false;
+                }
+            }
+
+            // Validate token by making a simple API call
+            var userInfo = await GetUserInfoAsync(socialAccount.Platform, socialAccount.AccessToken);
+            return userInfo != null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Error validating token for {socialAccount.Platform}");
+            return false;
+        }
+    }
+
+    public async Task<SocialAccount?> GetUserInfoAsync(SocialPlatform platform, string accessToken)
+    {
+        try
+        {
+            var userInfoUrl = GetUserInfoUrl(platform);
+            
+            _httpClient.DefaultRequestHeaders.Clear();
+            _httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
+
+            var response = await _httpClient.GetAsync(userInfoUrl);
+            var responseContent = await response.Content.ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogError($"Failed to get user info for {platform}: {responseContent}");
+                return null;
+            }
+
+            return platform switch
+            {
+                SocialPlatform.Instagram => ParseInstagramUserInfo(responseContent),
+                SocialPlatform.TikTok => ParseTikTokUserInfo(responseContent),
+                SocialPlatform.YouTube => ParseYouTubeUserInfo(responseContent),
+                _ => null
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Error getting user info for {platform}");
+            return null;
+        }
+    }
+
+    private SocialAccount ParseInstagramUserInfo(string jsonContent)
+    {
+        // Instagram Graph API response parsing
+        var data = JsonSerializer.Deserialize<Dictionary<string, object>>(jsonContent);
+        // Implementation would depend on actual API response structure
+        return new SocialAccount
+        {
+            PlatformUserId = "instagram_user_id",
+            Username = "instagram_username",
+            ProfileImageUrl = "",
+            FollowersCount = 0,
+            AverageViews = 0,
+            EngagementRate = 0
+        };
+    }
+
+    private SocialAccount ParseTikTokUserInfo(string jsonContent)
+    {
+        // TikTok API response parsing
+        return new SocialAccount
+        {
+            PlatformUserId = "tiktok_user_id",
+            Username = "tiktok_username",
+            ProfileImageUrl = "",
+            FollowersCount = 0,
+            AverageViews = 0,
+            EngagementRate = 0
+        };
+    }
+
+    private SocialAccount ParseYouTubeUserInfo(string jsonContent)
+    {
+        // YouTube API response parsing
+        return new SocialAccount
+        {
+            PlatformUserId = "youtube_user_id",
+            Username = "youtube_username",
+            ProfileImageUrl = "",
+            FollowersCount = 0,
+            AverageViews = 0,
+            EngagementRate = 0
+        };
+    }
+
+    private string GetClientId(SocialPlatform platform)
+    {
+        return platform switch
+        {
+            SocialPlatform.Instagram => _configuration["OAuth:Instagram:ClientId"] ?? "",
+            SocialPlatform.TikTok => _configuration["OAuth:TikTok:ClientId"] ?? "",
+            SocialPlatform.YouTube => _configuration["OAuth:YouTube:ClientId"] ?? "",
+            _ => ""
+        };
+    }
+
+    private string GetClientSecret(SocialPlatform platform)
+    {
+        return platform switch
+        {
+            SocialPlatform.Instagram => _configuration["OAuth:Instagram:ClientSecret"] ?? "",
+            SocialPlatform.TikTok => _configuration["OAuth:TikTok:ClientSecret"] ?? "",
+            SocialPlatform.YouTube => _configuration["OAuth:YouTube:ClientSecret"] ?? "",
+            _ => ""
+        };
+    }
+
+    private string GetAuthBaseUrl(SocialPlatform platform)
+    {
+        return platform switch
+        {
+            SocialPlatform.Instagram => "https://www.facebook.com/v18.0/dialog/oauth",
+            SocialPlatform.TikTok => "https://www.tiktok.com/v2/auth/authorize/",
+            SocialPlatform.YouTube => "https://accounts.google.com/o/oauth2/v2/auth",
+            _ => ""
+        };
+    }
+
+    private string GetTokenUrl(SocialPlatform platform)
+    {
+        return platform switch
+        {
+            SocialPlatform.Instagram => "https://graph.facebook.com/v18.0/oauth/access_token",
+            SocialPlatform.TikTok => "https://open.tiktokapis.com/v2/oauth/token/",
+            SocialPlatform.YouTube => "https://oauth2.googleapis.com/token",
+            _ => ""
+        };
+    }
+
+    private string GetUserInfoUrl(SocialPlatform platform)
+    {
+        return platform switch
+        {
+            SocialPlatform.Instagram => "https://graph.facebook.com/me?fields=id,username,account_type,followers_count",
+            SocialPlatform.TikTok => "https://open.tiktokapis.com/v2/user/info/",
+            SocialPlatform.YouTube => "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true",
+            _ => ""
+        };
+    }
+
+    private string GetScopes(SocialPlatform platform)
+    {
+        return platform switch
+        {
+            SocialPlatform.Instagram => "instagram_basic,instagram_show_media",
+            SocialPlatform.TikTok => "user.info.basic",
+            SocialPlatform.YouTube => "https://www.googleapis.com/auth/youtube.readonly",
+            _ => ""
+        };
+    }
+}

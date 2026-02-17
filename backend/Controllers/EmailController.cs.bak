@@ -1,0 +1,311 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using InfluencerAdvertiserPlatform.Services;
+using InfluencerAdvertiserPlatform.Models;
+
+namespace InfluencerAdvertiserPlatform.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public class EmailController : ControllerBase
+{
+    private readonly IEmailService _emailService;
+    private readonly ILogger<EmailController> _logger;
+
+    public EmailController(IEmailService emailService, ILogger<EmailController> logger)
+    {
+        _emailService = emailService;
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Send a test email to verify email configuration
+    /// </summary>
+    [HttpPost("test")]
+    [AllowAnonymous]
+    public async Task<IActionResult> SendTestEmail([FromQuery] string email)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(email))
+                return BadRequest(new ApiResponse(false, "Email address is required"));
+
+            var (success, message) = await _emailService.SendWelcomeEmailAsync(email, "Test User");
+
+            if (success)
+            {
+                _logger.LogInformation($"Test email sent to {email}");
+                return Ok(new ApiResponse(true, "Test email sent successfully"));
+            }
+
+            _logger.LogWarning($"Failed to send test email to {email}: {message}");
+            return BadRequest(new ApiResponse(false, message));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error sending test email");
+            return StatusCode(500, new ApiResponse(false, "Error sending test email"));
+        }
+    }
+
+    /// <summary>
+    /// Send welcome email to new user
+    /// </summary>
+    [HttpPost("welcome")]
+    [AllowAnonymous]
+    public async Task<IActionResult> SendWelcomeEmail([FromQuery] string email, [FromQuery] string username)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(username))
+                return BadRequest(new ApiResponse(false, "Email and username are required"));
+
+            var (success, message) = await _emailService.SendWelcomeEmailAsync(email, username);
+
+            if (success)
+            {
+                _logger.LogInformation($"Welcome email sent to {email}");
+                return Ok(new ApiResponse(true, message));
+            }
+
+            return BadRequest(new ApiResponse(false, message));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error sending welcome email");
+            return StatusCode(500, new ApiResponse(false, "Error sending welcome email"));
+        }
+    }
+
+    /// <summary>
+    /// Send password reset email
+    /// </summary>
+    [HttpPost("password-reset")]
+    [AllowAnonymous]
+    public async Task<IActionResult> SendPasswordResetEmail([FromQuery] string email, [FromQuery] string resetToken)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(resetToken))
+                return BadRequest(new ApiResponse(false, "Email and reset token are required"));
+
+            var (success, message) = await _emailService.SendPasswordResetEmailAsync(email, resetToken);
+
+            if (success)
+            {
+                _logger.LogInformation($"Password reset email sent to {email}");
+                return Ok(new ApiResponse(true, message));
+            }
+
+            return BadRequest(new ApiResponse(false, message));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error sending password reset email");
+            return StatusCode(500, new ApiResponse(false, "Error sending password reset email"));
+        }
+    }
+
+    /// <summary>
+    /// Send campaign application notification to company
+    /// </summary>
+    [HttpPost("campaign-application")]
+    [Authorize]
+    public async Task<IActionResult> SendCampaignApplicationNotification([FromQuery] string email, [FromQuery] string campaignTitle, [FromQuery] string influencerName)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(campaignTitle) || string.IsNullOrEmpty(influencerName))
+                return BadRequest(new ApiResponse(false, "Email, campaign title, and influencer name are required"));
+
+            var (success, message) = await _emailService.SendCampaignApplicationNotificationAsync(email, campaignTitle, influencerName);
+
+            if (success)
+            {
+                _logger.LogInformation($"Campaign application notification sent to {email}");
+                return Ok(new ApiResponse(true, message));
+            }
+
+            return BadRequest(new ApiResponse(false, message));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error sending campaign application notification");
+            return StatusCode(500, new ApiResponse(false, "Error sending notification"));
+        }
+    }
+
+    /// <summary>
+    /// Send application approved email to influencer
+    /// </summary>
+    [HttpPost("application-approved")]
+    [Authorize]
+    public async Task<IActionResult> SendApplicationApprovedEmail([FromQuery] string email, [FromQuery] string campaignTitle, [FromQuery] decimal offeredPrice)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(campaignTitle) || offeredPrice <= 0)
+                return BadRequest(new ApiResponse(false, "Valid email, campaign title, and offered price are required"));
+
+            var (success, message) = await _emailService.SendApplicationApprovedEmailAsync(email, campaignTitle, offeredPrice);
+
+            if (success)
+            {
+                _logger.LogInformation($"Application approved email sent to {email}");
+                return Ok(new ApiResponse(true, message));
+            }
+
+            return BadRequest(new ApiResponse(false, message));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error sending application approved email");
+            return StatusCode(500, new ApiResponse(false, "Error sending approval notification"));
+        }
+    }
+
+    /// <summary>
+    /// Send application rejected email to influencer
+    /// </summary>
+    [HttpPost("application-rejected")]
+    [Authorize]
+    public async Task<IActionResult> SendApplicationRejectedEmail([FromQuery] string email, [FromQuery] string campaignTitle)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(campaignTitle))
+                return BadRequest(new ApiResponse(false, "Email and campaign title are required"));
+
+            var (success, message) = await _emailService.SendApplicationRejectedEmailAsync(email, campaignTitle);
+
+            if (success)
+            {
+                _logger.LogInformation($"Application rejected email sent to {email}");
+                return Ok(new ApiResponse(true, message));
+            }
+
+            return BadRequest(new ApiResponse(false, message));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error sending application rejected email");
+            return StatusCode(500, new ApiResponse(false, "Error sending rejection notification"));
+        }
+    }
+
+    /// <summary>
+    /// Send payment confirmation email
+    /// </summary>
+    [HttpPost("payment-confirmation")]
+    [Authorize]
+    public async Task<IActionResult> SendPaymentConfirmationEmail([FromQuery] string email, [FromQuery] decimal amount, [FromQuery] string transactionId)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(email) || amount <= 0 || string.IsNullOrEmpty(transactionId))
+                return BadRequest(new ApiResponse(false, "Valid email, amount, and transaction ID are required"));
+
+            var (success, message) = await _emailService.SendPaymentConfirmationEmailAsync(email, amount, transactionId);
+
+            if (success)
+            {
+                _logger.LogInformation($"Payment confirmation email sent to {email}");
+                return Ok(new ApiResponse(true, message));
+            }
+
+            return BadRequest(new ApiResponse(false, message));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error sending payment confirmation email");
+            return StatusCode(500, new ApiResponse(false, "Error sending payment confirmation"));
+        }
+    }
+
+    /// <summary>
+    /// Send content approved email to influencer
+    /// </summary>
+    [HttpPost("content-approved")]
+    [Authorize]
+    public async Task<IActionResult> SendContentApprovedEmail([FromQuery] string email, [FromQuery] string campaignTitle)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(campaignTitle))
+                return BadRequest(new ApiResponse(false, "Email and campaign title are required"));
+
+            var (success, message) = await _emailService.SendContentApprovedEmailAsync(email, campaignTitle);
+
+            if (success)
+            {
+                _logger.LogInformation($"Content approved email sent to {email}");
+                return Ok(new ApiResponse(true, message));
+            }
+
+            return BadRequest(new ApiResponse(false, message));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error sending content approved email");
+            return StatusCode(500, new ApiResponse(false, "Error sending content approval notification"));
+        }
+    }
+
+    /// <summary>
+    /// Send content rejected email to influencer
+    /// </summary>
+    [HttpPost("content-rejected")]
+    [Authorize]
+    public async Task<IActionResult> SendContentRejectedEmail([FromQuery] string email, [FromQuery] string campaignTitle, [FromQuery] string reason)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(campaignTitle) || string.IsNullOrEmpty(reason))
+                return BadRequest(new ApiResponse(false, "Email, campaign title, and reason are required"));
+
+            var (success, message) = await _emailService.SendContentRejectedEmailAsync(email, campaignTitle, reason);
+
+            if (success)
+            {
+                _logger.LogInformation($"Content rejected email sent to {email}");
+                return Ok(new ApiResponse(true, message));
+            }
+
+            return BadRequest(new ApiResponse(false, message));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error sending content rejected email");
+            return StatusCode(500, new ApiResponse(false, "Error sending content rejection notification"));
+        }
+    }
+
+    /// <summary>
+    /// Send campaign created notification to company
+    /// </summary>
+    [HttpPost("campaign-created")]
+    [Authorize]
+    public async Task<IActionResult> SendCampaignCreatedNotification([FromQuery] string email, [FromQuery] string campaignTitle)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(campaignTitle))
+                return BadRequest(new ApiResponse(false, "Email and campaign title are required"));
+
+            var (success, message) = await _emailService.SendCampaignCreatedNotificationAsync(email, campaignTitle);
+
+            if (success)
+            {
+                _logger.LogInformation($"Campaign created notification sent to {email}");
+                return Ok(new ApiResponse(true, message));
+            }
+
+            return BadRequest(new ApiResponse(false, message));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error sending campaign created notification");
+            return StatusCode(500, new ApiResponse(false, "Error sending campaign notification"));
+        }
+    }
+}

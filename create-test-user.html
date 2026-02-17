@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Create Test User</title>
+</head>
+<body>
+    <h2>Create Test User</h2>
+    <button onclick="createTestUser()">Create Test User</button>
+    <div id="result"></div>
+
+    <script>
+        async function createTestUser() {
+            try {
+                const response = await fetch('http://localhost:5002/api/auth/create-test-user', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                const result = await response.json();
+                document.getElementById('result').innerHTML = JSON.stringify(result, null, 2);
+            } catch (error) {
+                document.getElementById('result').innerHTML = 'Error: ' + error.message;
+            }
+        }
+    </script>
+</body>
+</html>

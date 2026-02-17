@@ -1,0 +1,175 @@
+<div class="company-profile">
+  <div class="page-header">
+    <div class="header-with-back">
+      <button class="btn-back" routerLink="/company/settings">
+        <span class="back-icon">←</span> Geri Dön
+      </button>
+      <div>
+        <h2>👤 Profil</h2>
+        <p>Şirket profil bilgilerinizi yönetin</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="content-card" *ngIf="!loading; else loadingTemplate">
+    <form (ngSubmit)="updateProfile()" class="profile-form">
+      <!-- Company Name -->
+      <div class="form-group">
+        <label for="companyName">Şirket Adı *</label>
+        <input
+          type="text"
+          id="companyName"
+          name="companyName"
+          [(ngModel)]="profileForm.companyName"
+          required
+          class="form-control"
+          placeholder="Şirket adınızı girin"
+        />
+      </div>
+
+      <!-- Brand Name -->
+      <div class="form-group">
+        <label for="brandName">Marka Adı</label>
+        <input
+          type="text"
+          id="brandName"
+          name="brandName"
+          [(ngModel)]="profileForm.brandName"
+          class="form-control"
+          placeholder="Marka adınızı girin"
+        />
+      </div>
+
+      <!-- Sector -->
+      <div class="form-group">
+        <label for="sector">Sektör *</label>
+        <select
+          id="sector"
+          name="sector"
+          [(ngModel)]="profileForm.sector"
+          required
+          class="form-control"
+        >
+          <option value="">Sektör seçin</option>
+          <option value="teknoloji">Teknoloji</option>
+          <option value="moda">Moda</option>
+          <option value="gida">Gıda</option>
+          <option value="saglik">Sağlık</option>
+          <option value="egitim">Eğitim</option>
+          <option value="finans">Finans</option>
+          <option value="perakende">Perakende</option>
+          <option value="otomotiv">Otomotiv</option>
+          <option value="eglence">Eğlence</option>
+          <option value="diger">Diğer</option>
+        </select>
+      </div>
+
+      <!-- City -->
+      <div class="form-group">
+        <label for="city">Şehir *</label>
+        <input
+          type="text"
+          id="city"
+          name="city"
+          [(ngModel)]="profileForm.city"
+          required
+          class="form-control"
+          placeholder="Şehir girin"
+        />
+      </div>
+
+      <!-- Description -->
+      <div class="form-group">
+        <label for="description">Açıklama</label>
+        <textarea
+          id="description"
+          name="description"
+          [(ngModel)]="profileForm.description"
+          rows="4"
+          class="form-control"
+          placeholder="Şirketiniz hakkında kısa bir açıklama"
+        ></textarea>
+      </div>
+
+      <!-- Website -->
+      <div class="form-group">
+        <label for="website">Web Sitesi</label>
+        <input
+          type="url"
+          id="website"
+          name="website"
+          [(ngModel)]="profileForm.website"
+          class="form-control"
+          placeholder="https://www.ornek.com"
+        />
+      </div>
+
+      <!-- Social Media -->
+      <div class="form-group">
+        <label>Sosyal Medya Hesapları</label>
+        <div class="social-inputs">
+          <div class="social-input">
+            <span class="social-icon">📷</span>
+            <input
+              type="text"
+              id="instagram"
+              name="instagram"
+              [(ngModel)]="profileForm.instagram"
+              class="form-control"
+              placeholder="Instagram kullanıcı adı"
+            />
+          </div>
+          <div class="social-input">
+            <span class="social-icon">📘</span>
+            <input
+              type="text"
+              id="facebook"
+              name="facebook"
+              [(ngModel)]="profileForm.facebook"
+              class="form-control"
+              placeholder="Facebook sayfa adı"
+            />
+          </div>
+          <div class="social-input">
+            <span class="social-icon">💼</span>
+            <input
+              type="text"
+              id="linkedin"
+              name="linkedin"
+              [(ngModel)]="profileForm.linkedin"
+              class="form-control"
+              placeholder="LinkedIn şirket adı"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Messages -->
+      <div class="alert alert-success" *ngIf="successMessage">
+        {{ successMessage }}
+      </div>
+      <div class="alert alert-error" *ngIf="errorMessage">
+        {{ errorMessage }}
+      </div>
+
+      <!-- Actions -->
+      <div class="form-actions">
+        <button type="button" class="btn btn-secondary" (click)="cancel()">
+          İptal
+        </button>
+        <button type="submit" class="btn btn-primary" [disabled]="loading">
+          <span *ngIf="loading">Kaydediliyor...</span>
+          <span *ngIf="!loading">Kaydet</span>
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Loading Template -->
+  <ng-template #loadingTemplate>
+    <div class="loading-spinner">
+      <div class="spinner"></div>
+      <p>Profil yükleniyor...</p>
+    </div>
+  </ng-template>
+</div>

@@ -1,0 +1,566 @@
+<div class="min-h-screen bg-gray-50">
+  <header class="bg-white shadow">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+      <div class="flex items-center gap-4">
+        <button (click)="goBack()" class="text-gray-600 hover:text-gray-900">
+          ← Geri
+        </button>
+        <div>
+          <h1 class="text-3xl font-bold text-gray-900">Şirket Ayarları</h1>
+          <p class="text-gray-600 mt-1">Şirket profilinizi ve tercihlerinizi yönetin</p>
+        </div>
+      </div>
+      <div class="relative">
+        <button 
+          (click)="showUserMenu = !showUserMenu"
+          class="flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-900 rounded-lg hover:bg-gray-200 transition"
+        >
+          <span>👤 Hesap</span>
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" class="h-4 w-4" [class.rotate-180]="showUserMenu">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+          </svg>
+        </button>
+        
+        <!-- Dropdown Menu -->
+        <div *ngIf="showUserMenu" class="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg z-50">
+          <button 
+            (click)="activeTab = 'profile'; showUserMenu = false"
+            class="w-full text-left px-4 py-3 hover:bg-gray-50 transition border-b border-gray-200 flex items-center gap-2"
+          >
+            <span>👤</span>
+            <span>Profili Düzenle</span>
+          </button>
+          <button 
+            (click)="activeTab = 'security'; showUserMenu = false"
+            class="w-full text-left px-4 py-3 hover:bg-gray-50 transition flex items-center gap-2"
+          >
+            <span>🔒</span>
+            <span>Şifre Değiştir</span>
+          </button>
+          <button 
+            (click)="onLogout()"
+            class="w-full text-left px-4 py-3 hover:bg-red-50 transition text-red-600 flex items-center gap-2 rounded-b-lg"
+          >
+            <span>🚪</span>
+            <span>Çıkış Yap</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+      <!-- Sidebar Menu -->
+      <div class="lg:col-span-1">
+        <div class="bg-white rounded-lg shadow p-4 sticky top-8">
+          <nav class="space-y-2">
+            <button
+              (click)="activeTab = 'profile'"
+              [class.bg-blue-50]="activeTab === 'profile'"
+              [class.text-blue-600]="activeTab === 'profile'"
+              [class.text-gray-700]="activeTab !== 'profile'"
+              class="w-full text-left px-4 py-3 rounded-lg hover:bg-gray-50 transition font-medium"
+            >
+              👤 Profil
+            </button>
+            <button
+              (click)="activeTab = 'billing'"
+              [class.bg-blue-50]="activeTab === 'billing'"
+              [class.text-blue-600]="activeTab === 'billing'"
+              [class.text-gray-700]="activeTab !== 'billing'"
+              class="w-full text-left px-4 py-3 rounded-lg hover:bg-gray-50 transition font-medium"
+            >
+              📋 Faturalama
+            </button>
+            <button
+              (click)="activeTab = 'payment'"
+              [class.bg-blue-50]="activeTab === 'payment'"
+              [class.text-blue-600]="activeTab === 'payment'"
+              [class.text-gray-700]="activeTab !== 'payment'"
+              class="w-full text-left px-4 py-3 rounded-lg hover:bg-gray-50 transition font-medium"
+            >
+              💳 Ödeme Yöntemleri
+            </button>
+            <button
+              (click)="activeTab = 'notifications'"
+              [class.bg-blue-50]="activeTab === 'notifications'"
+              [class.text-blue-600]="activeTab === 'notifications'"
+              [class.text-gray-700]="activeTab !== 'notifications'"
+              class="w-full text-left px-4 py-3 rounded-lg hover:bg-gray-50 transition font-medium"
+            >
+              🔔 Bildirimler
+            </button>
+            <button
+              (click)="activeTab = 'team'"
+              [class.bg-blue-50]="activeTab === 'team'"
+              [class.text-blue-600]="activeTab === 'team'"
+              [class.text-gray-700]="activeTab !== 'team'"
+              class="w-full text-left px-4 py-3 rounded-lg hover:bg-gray-50 transition font-medium"
+            >
+              👥 Takım
+            </button>
+            <button
+              (click)="activeTab = 'security'"
+              [class.bg-blue-50]="activeTab === 'security'"
+              [class.text-blue-600]="activeTab === 'security'"
+              [class.text-gray-700]="activeTab !== 'security'"
+              class="w-full text-left px-4 py-3 rounded-lg hover:bg-gray-50 transition font-medium"
+            >
+              🔒 Güvenlik
+            </button>
+          </nav>
+        </div>
+      </div>
+
+      <!-- Content Area -->
+      <div class="lg:col-span-3">
+        <!-- Success/Error Messages -->
+        <div *ngIf="successMessage" class="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg text-green-800">
+          {{ successMessage }}
+        </div>
+        <div *ngIf="errorMessage" class="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-800">
+          {{ errorMessage }}
+        </div>
+
+        <!-- Profile Tab -->
+        <div *ngIf="activeTab === 'profile'" class="bg-white rounded-lg shadow p-8">
+          <h2 class="text-2xl font-bold text-gray-900 mb-6">Şirket Profili</h2>
+          <form (ngSubmit)="saveProfileSettings()" class="space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Şirket Adı</label>
+                <input type="text" [(ngModel)]="profileForm.companyName" name="companyName" placeholder="Şirket adınız" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Marka Adı</label>
+                <input type="text" [(ngModel)]="profileForm.brandName" name="brandName" placeholder="Marka adı (influencerlara görünür)" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Sektör</label>
+                <select [(ngModel)]="profileForm.sector" name="sector" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+                  <option>Sektör seçin</option>
+                  <option>Teknoloji</option>
+                  <option>Moda</option>
+                  <option>Güzellik</option>
+                  <option>Gıda & İçecek</option>
+                  <option>Seyahat</option>
+                  <option>Diğer</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Şehir</label>
+                <input type="text" [(ngModel)]="profileForm.city" name="city" placeholder="Şehriniz" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Açıklama</label>
+              <textarea [(ngModel)]="profileForm.description" name="description" placeholder="Influencerlara şirketiniz hakkında bilgi verin..." rows="4" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Web Sitesi</label>
+              <input type="url" [(ngModel)]="profileForm.website" name="website" placeholder="https://websitesi.com" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Logo</label>
+              <div 
+                (dragover)="onLogoDragOver($event)"
+                (dragleave)="onLogoDragLeave($event)"
+                (drop)="onLogoDrop($event)"
+                class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-blue-500 transition cursor-pointer"
+              >
+                <input 
+                  type="file" 
+                  #logoInput 
+                  (change)="onLogoSelected($event)" 
+                  accept="image/*"
+                  class="hidden"
+                >
+                <div (click)="logoInput.click()">
+                  <div *ngIf="logoPreview" class="mb-4">
+                    <img [src]="logoPreview" alt="Logo Preview" class="h-24 mx-auto rounded">
+                  </div>
+                  <p class="text-gray-600">Yüklemek için tıklayın veya sürükleyip bırakın</p>
+                  <p class="text-sm text-gray-500">PNG, JPG en fazla 5MB</p>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Sosyal Medya Bağlantıları</label>
+              <div class="space-y-3">
+                <input type="url" [(ngModel)]="profileForm.instagram" name="instagram" placeholder="Instagram URL" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                <input type="url" [(ngModel)]="profileForm.facebook" name="facebook" placeholder="Facebook URL" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                <input type="url" [(ngModel)]="profileForm.linkedin" name="linkedin" placeholder="LinkedIn URL" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+              </div>
+            </div>
+
+            <div class="flex gap-4">
+              <button type="submit" [disabled]="loading" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium disabled:opacity-50">
+                {{ loading ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet' }}
+              </button>
+              <button type="button" class="px-6 py-2 bg-gray-200 text-gray-900 rounded-lg hover:bg-gray-300 transition font-medium">
+                İptal
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Billing Tab -->
+        <div *ngIf="activeTab === 'billing'" class="bg-white rounded-lg shadow p-8">
+          <h2 class="text-2xl font-bold text-gray-900 mb-6">Faturalama Bilgileri</h2>
+          <form (ngSubmit)="saveBillingSettings()" class="space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Şirket Türü</label>
+                <select [(ngModel)]="billingForm.companyType" name="companyType" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+                  <option>Tür seçin</option>
+                  <option>Şahıs İşletmesi</option>
+                  <option>Limited Şirket</option>
+                  <option>Anonim Şirket</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Vergi Dairesi</label>
+                <input type="text" [(ngModel)]="billingForm.taxOffice" name="taxOffice" placeholder="Vergi daireniz" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Vergi Numarası</label>
+                <input type="text" [(ngModel)]="billingForm.taxId" name="taxId" placeholder="Vergi numaranız" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">E-Fatura Durumu</label>
+                <label class="flex items-center gap-3 cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="billingForm.isEInvoiceTaxpayer" name="isEInvoiceTaxpayer" class="w-4 h-4">
+                  <span class="text-gray-700">E-fatura mükellefi olarak kayıtlıyım</span>
+                </label>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Faturalama Adresi</label>
+              <textarea [(ngModel)]="billingForm.billingAddress" name="billingAddress" placeholder="Tam faturalama adresi" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+            </div>
+
+            <div class="flex gap-4">
+              <button type="submit" [disabled]="loading" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium disabled:opacity-50">
+                {{ loading ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet' }}
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Payment Methods Tab -->
+        <div *ngIf="activeTab === 'payment'" class="bg-white rounded-lg shadow p-8">
+          <h2 class="text-2xl font-bold text-gray-900 mb-6">Ödeme Yöntemleri</h2>
+          
+          <div class="mb-8">
+            <h3 class="text-lg font-semibold text-gray-900 mb-4">Kayıtlı IBAN</h3>
+            <div class="bg-gray-50 rounded-lg p-4 border border-gray-200">
+              <p class="text-gray-600 text-sm mb-2">Ana Hesap</p>
+              <p class="font-mono text-lg text-gray-900">{{ paymentMethods.iban }}</p>
+              <button 
+                (click)="showIbanForm = !showIbanForm"
+                class="mt-4 text-blue-600 hover:text-blue-700 font-medium text-sm"
+              >
+                {{ showIbanForm ? 'İptal' : 'IBAN\'ı Değiştir' }}
+              </button>
+            </div>
+
+            <!-- IBAN Update Form -->
+            <div *ngIf="showIbanForm" class="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+              <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-2">Yeni IBAN</label>
+                <input 
+                  type="text" 
+                  [(ngModel)]="newIban"
+                  name="newIban"
+                  placeholder="TR ile başlayan IBAN numaranız"
+                  class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                  [disabled]="loading"
+                >
+                <p class="text-xs text-gray-600 mt-2">IBAN numaranız güvenli bir şekilde şifrelenecektir</p>
+              </div>
+              <div class="flex gap-3">
+                <button 
+                  (click)="updateIban()"
+                  [disabled]="loading"
+                  class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium disabled:opacity-50"
+                >
+                  {{ loading ? 'Güncelleniyor...' : 'IBAN\'ı Güncelle' }}
+                </button>
+                <button 
+                  (click)="cancelIbanUpdate()"
+                  [disabled]="loading"
+                  class="px-4 py-2 bg-gray-300 text-gray-900 rounded-lg hover:bg-gray-400 transition font-medium"
+                >
+                  İptal
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mb-8 border-b border-gray-200 pb-8">
+            <h3 class="text-lg font-semibold text-gray-900 mb-4">Otomatik Ödeme Ayarları</h3>
+            <div class="bg-gray-50 rounded-lg p-4 border border-gray-200">
+              <label class="flex items-center gap-3 cursor-pointer mb-4">
+                <input 
+                  type="checkbox" 
+                  [(ngModel)]="paymentMethods.autoPaymentEnabled"
+                  (change)="toggleAutoPayment()"
+                  name="autoPaymentEnabled"
+                  class="w-4 h-4"
+                  [disabled]="loading"
+                >
+                <span class="text-gray-700 font-medium">Otomatik ödemeyi etkinleştir</span>
+              </label>
+              
+              <div *ngIf="paymentMethods.autoPaymentEnabled" class="mt-4">
+                <label class="block text-sm font-medium text-gray-700 mb-2">Minimum Bakiye Eşiği (₺)</label>
+                <input 
+                  type="number" 
+                  [(ngModel)]="paymentMethods.autoPaymentThreshold"
+                  name="autoPaymentThreshold"
+                  min="100"
+                  step="100"
+                  class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                >
+                <p class="text-xs text-gray-600 mt-2">Bakiye bu seviyenin altına düştüğünde otomatik olarak ödeme yapılacaktır</p>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-lg font-semibold text-gray-900 mb-4">Son İşlemler</h3>
+            <div *ngIf="paymentMethods.recentTransactions && paymentMethods.recentTransactions.length > 0" class="space-y-3">
+              <div *ngFor="let transaction of paymentMethods.recentTransactions" class="flex justify-between items-center p-4 bg-gray-50 rounded-lg border border-gray-200">
+                <div>
+                  <p class="font-medium text-gray-900">{{ transaction.description }}</p>
+                  <p class="text-sm text-gray-600">{{ transaction.date | date: 'dd MMMM yyyy HH:mm' }}</p>
+                </div>
+                <div class="text-right">
+                  <p [class.text-green-600]="transaction.amount > 0" [class.text-red-600]="transaction.amount < 0" class="font-semibold">
+                    {{ transaction.amount > 0 ? '+' : '' }}₺{{ Math.abs(transaction.amount) | number: '1.2-2' }}
+                  </p>
+                  <p class="text-xs text-gray-600">{{ transaction.status }}</p>
+                </div>
+              </div>
+            </div>
+            <div *ngIf="!paymentMethods.recentTransactions || paymentMethods.recentTransactions.length === 0" class="p-4 bg-gray-50 rounded-lg text-center text-gray-600">
+              <p>Henüz işlem bulunmamaktadır</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Notifications Tab -->
+        <div *ngIf="activeTab === 'notifications'" class="bg-white rounded-lg shadow p-8">
+          <h2 class="text-2xl font-bold text-gray-900 mb-6">Bildirim Tercihleri</h2>
+          <form (ngSubmit)="saveNotificationPreferences()" class="space-y-6">
+            <div class="border-b border-gray-200 pb-6">
+              <h3 class="font-semibold text-gray-900 mb-4">Kampanya Bildirimleri</h3>
+              <div class="space-y-3">
+                <label class="flex items-center gap-3 cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="notificationPreferences.campaignApproved" name="campaignApproved" class="w-4 h-4">
+                  <span class="text-gray-700">Kampanya onaylandı</span>
+                </label>
+                <label class="flex items-center gap-3 cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="notificationPreferences.influencerApplied" name="influencerApplied" class="w-4 h-4">
+                  <span class="text-gray-700">Influencer başvurdu</span>
+                </label>
+                <label class="flex items-center gap-3 cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="notificationPreferences.contentSubmitted" name="contentSubmitted" class="w-4 h-4">
+                  <span class="text-gray-700">İçerik gönderildi</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="border-b border-gray-200 pb-6">
+              <h3 class="font-semibold text-gray-900 mb-4">Ödeme Bildirimleri</h3>
+              <div class="space-y-3">
+                <label class="flex items-center gap-3 cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="notificationPreferences.paymentCompleted" name="paymentCompleted" class="w-4 h-4">
+                  <span class="text-gray-700">Ödeme tamamlandı</span>
+                </label>
+                <label class="flex items-center gap-3 cursor-pointer">
+                  <input type="checkbox" [(ngModel)]="notificationPreferences.refundProcessed" name="refundProcessed" class="w-4 h-4">
+                  <span class="text-gray-700">İade işlendi</span>
+                </label>
+              </div>
+            </div>
+
+            <div>
+              <h3 class="font-semibold text-gray-900 mb-4">Bildirim Kanalı</h3>
+              <div class="space-y-3">
+                <label class="flex items-center gap-3 cursor-pointer">
+                  <input type="radio" name="channel" value="email" [(ngModel)]="notificationPreferences.channel" class="w-4 h-4">
+                  <span class="text-gray-700">E-posta</span>
+                </label>
+                <label class="flex items-center gap-3 cursor-pointer">
+                  <input type="radio" name="channel" value="sms" [(ngModel)]="notificationPreferences.channel" class="w-4 h-4">
+                  <span class="text-gray-700">SMS</span>
+                </label>
+                <label class="flex items-center gap-3 cursor-pointer">
+                  <input type="radio" name="channel" value="inapp" [(ngModel)]="notificationPreferences.channel" class="w-4 h-4">
+                  <span class="text-gray-700">Sadece uygulama içi</span>
+                </label>
+              </div>
+            </div>
+
+            <button type="submit" [disabled]="loading" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium disabled:opacity-50">
+              {{ loading ? 'Kaydediliyor...' : 'Tercihleri Kaydet' }}
+            </button>
+          </form>
+        </div>
+
+        <!-- Team Tab -->
+        <div *ngIf="activeTab === 'team'" class="bg-white rounded-lg shadow p-8">
+          <h2 class="text-2xl font-bold text-gray-900 mb-6">Takım Yönetimi</h2>
+          
+          <div class="mb-8">
+            <h3 class="text-lg font-semibold text-gray-900 mb-4">Yeni Takım Üyesi Ekle</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+              <div>
+                <input 
+                  type="email" 
+                  [(ngModel)]="newTeamMember.email"
+                  name="memberEmail"
+                  placeholder="Email adresi"
+                  class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                  [disabled]="loading"
+                >
+              </div>
+              <div>
+                <select 
+                  [(ngModel)]="newTeamMember.role"
+                  name="memberRole"
+                  class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+                  [disabled]="loading"
+                >
+                  <option value="Editör">Editör</option>
+                  <option value="Görüntüleyici">Görüntüleyici</option>
+                  <option value="Yönetici">Yönetici</option>
+                </select>
+              </div>
+              <button 
+                (click)="addTeamMember()"
+                [disabled]="loading"
+                class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium disabled:opacity-50"
+              >
+                {{ loading ? 'Ekleniyor...' : '+ Ekle' }}
+              </button>
+            </div>
+
+            <h3 class="text-lg font-semibold text-gray-900 mb-4">Takım Üyeleri</h3>
+            <div class="space-y-3">
+              <div class="flex justify-between items-center p-4 bg-gray-50 rounded-lg">
+                <div>
+                  <p class="font-medium text-gray-900">Siz (Sahip)</p>
+                  <p class="text-sm text-gray-600">sizin&#64;email.com</p>
+                </div>
+                <span class="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-medium">Yönetici</span>
+              </div>
+
+              <div *ngFor="let member of teamMembers" class="flex justify-between items-center p-4 bg-gray-50 rounded-lg">
+                <div>
+                  <p class="font-medium text-gray-900">{{ member.email }}</p>
+                  <p class="text-sm text-gray-600">{{ member.email }}</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <select 
+                    [value]="member.role"
+                    (change)="updateTeamMemberRole(member.id, $any($event).target.value)"
+                    class="px-3 py-1 border border-gray-300 rounded text-sm bg-white"
+                  >
+                    <option value="Editör">Editör</option>
+                    <option value="Görüntüleyici">Görüntüleyici</option>
+                    <option value="Yönetici">Yönetici</option>
+                  </select>
+                  <button 
+                    (click)="removeTeamMember(member.id)"
+                    class="text-red-600 hover:text-red-700 font-medium text-sm"
+                  >
+                    Kaldır
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+            <h3 class="font-semibold text-blue-900 mb-2">Rol İzinleri</h3>
+            <ul class="text-sm text-blue-800 space-y-1">
+              <li>• Yönetici: Tüm ayarlara tam erişim</li>
+              <li>• Editör: Kampanya oluşturabilir ve yönetebilir</li>
+              <li>• Görüntüleyici: Sadece okuma erişimi</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Security Tab -->
+        <div *ngIf="activeTab === 'security'" class="bg-white rounded-lg shadow p-8">
+          <h2 class="text-2xl font-bold text-gray-900 mb-6">Güvenlik Ayarları</h2>
+          
+          <div class="space-y-6">
+            <div class="border-b border-gray-200 pb-6">
+              <h3 class="font-semibold text-gray-900 mb-4">Şifre Değiştir</h3>
+              <form (ngSubmit)="updatePassword()" class="space-y-4">
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-2">Mevcut Şifre</label>
+                  <input type="password" [(ngModel)]="passwordForm.currentPassword" name="currentPassword" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-2">Yeni Şifre</label>
+                  <input type="password" [(ngModel)]="passwordForm.newPassword" name="newPassword" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-2">Şifre Onayla</label>
+                  <input type="password" [(ngModel)]="passwordForm.confirmPassword" name="confirmPassword" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                <button type="submit" [disabled]="loading" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium disabled:opacity-50">
+                  {{ loading ? 'Güncelleniyor...' : 'Şifre Güncelle' }}
+                </button>
+              </form>
+            </div>
+
+            <div class="border-b border-gray-200 pb-6">
+              <h3 class="font-semibold text-gray-900 mb-4">İki Faktörlü Kimlik Doğrulama</h3>
+              <p class="text-gray-600 mb-4">Hesabınıza ekstra bir güvenlik katmanı ekleyin</p>
+              <button class="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition font-medium">
+                2FA'yı Etkinleştir
+              </button>
+            </div>
+
+            <div>
+              <h3 class="font-semibold text-gray-900 mb-4">Aktif Oturumlar</h3>
+              <div class="space-y-3">
+                <div class="flex justify-between items-center p-4 bg-gray-50 rounded-lg">
+                  <div>
+                    <p class="font-medium text-gray-900">Mevcut Oturum</p>
+                    <p class="text-sm text-gray-600">Chrome on Windows • 192.168.1.1</p>
+                  </div>
+                  <span class="text-green-600 font-medium text-sm">Aktif</span>
+                </div>
+                <div class="flex justify-between items-center p-4 bg-gray-50 rounded-lg">
+                  <div>
+                    <p class="font-medium text-gray-900">Mobil Oturum</p>
+                    <p class="text-sm text-gray-600">Safari on iPhone • 192.168.1.5</p>
+                  </div>
+                  <button class="text-red-600 hover:text-red-700 font-medium text-sm">Çıkış Yap</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
